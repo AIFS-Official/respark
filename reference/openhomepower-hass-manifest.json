@@ -1,0 +1,20 @@
+{
+  "domain": "openhomepower",
+  "name": "OpenHomepower",
+  "after_dependencies": [
+    "hassio",
+    "network"
+  ],
+  "codeowners": [
+    "@seanlewis"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/seanlewis/openhomepower-hass",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/seanlewis/openhomepower-hass/issues",
+  "requirements": [
+    "asyncssh>=2.14,<2.24"
+  ],
+  "version": "0.7.4"
+}
