@@ -99,4 +99,35 @@
 ## 對 ReSpark 的行動含意
 1. **API 相容策略可選**：ReSpark hub 直接實作同名 `/v1/...` 端點與回應結構 → 未來若收編其他殼/工具零成本；最少要照抄**設定面 UI 資訊架構**（擁有者已習慣的畫面）。
 2. **PWA 清單照單開**：登入/註冊（含忘記密碼两步）、裝置配對（驗證碼）、dashboard（energy flow 圖）、報告（日/月/ lifetime／heatmap）、設定（application-mode、reserve-limit、energy-rate、notifications）、reboot、通知中心、profile。
-3. 待辦：用一次性信箱在 portal 註冊測試帳號 → 抓認證後 `/v1/plant/settings` 的**完整欄位 schema**（本報告的設定清單目前是端點級，欄位級需登入後取）。【需擁有者准許在第三方服務建帳號】
+3. ~~用一次性信箱在 portal 註冊測試帳號~~ → **已完成（12-16，帳號見附錄 A）**。端點級設定清單在手；欄位級 schema 需綁定電池（見附錄 A 下一步）。
+
+---
+
+## 附錄 A：官方 FAQ 揭示的設定語意（維護 agent，測試帳號取得，2026-12-16）
+> 來源：官方 `api2 …/v1/faq/get-all-faq`（15 條全數抓取）＋測試帳號 `qa-faq-probe`（user_id 3029，ops@example.com）。這是「每個開關負責什麼」的官方定義，ReSpark 介面文案與行為實作的權威依據。
+
+### API 認證契約（逆向實測）
+- 必要 headers：`Application: cb3f4990-00a5-41a4-b337-195c612054c0`（前端硬編碼 app token）＋ `Instance-Id: web`（註冊/需實例端點強制，缺→406）＋ `Authorization: Bearer <access_token>`（登入後於 `tokens.access_token`，另有 `refresh_token`）。
+- 註冊 `POST /v1/user/register-with-username-and-password` 欄位：username（**限 alphanumeric**，底線被拒 "Username is invalid"）、password、email、phone（`/^\+?\d{10,}$/`）、first_name、last_name，全必填。
+- 綁定流程：新帳號 `plants:[]`，需經 `/start` → Link Homepower（**序號 serial + 驗證碼 verification code**，來自安裝時 welcome pack）；`/v1/plant/*` 與 `/v1/report/*` 全部需要 `plant_id`。
+
+### 設定開關 → 功能對照（官方 FAQ 定義）
+| 設定項 | 官方說明（白話） | 對 ReSpark 的意義 |
+|---|---|---|
+| **Application Mode 應用模式** | 電池如何配合家用/電網運作的總開關，三選一：**Automatic／Semi-automatic／Manual Time-of-Use (TOU)** | 核心設定。register 碼 0=Automatic、32=Grid charge（運作模式）；半自動/TOU 碼值【待驗證】，需綁定後從 `application-method` 讀全碼表 |
+| **Reserve Limit 保留上限** | 設一容量下限，電池**放電不低於此值**；預留給備用電源 EPS/停電。停電預警時手動調高 | EPS 黑啟關鍵參數；写值=「留多少 kWh 給停電」。UI 為百分比滑桿 |
+| **Energy Rate / Tariff 電費率** | 設你家電費費率（有零售商 autocomplete）→ 報表才能算省錢 | 純報表參數，不寫電池、無安全風險 |
+| **Notifications 通知** | 可選訂閱：**每日/每週能源洞察**＋**「系統進入 off-grid 離網模式」通知（需 4G SIM 才生效）** | 雲推送偏好，存 server 端即可 |
+| **Reboot 重啟** | 遠端重啟 Homepower；瞬間完成但**回连云最多 5 分鐘**；離線時用不了 | 寫入類控制，回讀要等 ≤5min 再驗 is-online |
+| **Self-Sufficiency 自給率** | 畫面指標：越依賴電網%越低 | **顯示指標非開關**（report 運算得出） |
+
+### 其他系統事實（FAQ）
+- 擴充：最多掛 3 個 Sub-Units，總容量 24.4 kWh（印證 HP-6M 單模 6.14 kWh）；充電最快約 100+ 分鐘；10 年壽命/保固；免保養。
+- 官方客服信：**support@energizerhomepower.com**（經銷商失聯時轉此）。
+- 品牌法遵：Energizer 商標由 **8 Star Energy Pty Ltd** 受權營運（頁尾聲明）→ 印證 ReSpark「不得使用 Energizer 名稱」紅線的正當性。
+
+### 下一步（拿欄位級 schema 的唯一障礙）
+測試帳號 `plants:[]`——所有 `/v1/plant/*` 設定要 `plant_id`，即**必須綁定一台電池**才能讀到 application-mode 全碼表與 reserve-limit 真實欄位。三選一：
+1. 拿擁有者電池序號＋驗證碼綁到測試帳號（唯讀，不發控制指令）→ 需擁有者提供 welcome pack 的 serial/code
+2. 請擁有者放行後從 gateway 本地讀 serial 綁定（P0 已證 SSH 可用），綁定只為讀設定不發寫入
+3. 先不綁，用 FAQ 定義＋register map（reference/）先做 ReSpark 介面，綁定留到 P0 實機一起做
