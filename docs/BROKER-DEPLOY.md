@@ -14,10 +14,9 @@
 ## 公網接入（12-16 進行中）
 - 第三個 allocation：**26796**（擁有者控制台購買）；容器端 mosquitto 已加 `listener 26796`
 - **映射鐵律（實測）**：edge 只轉發「有 domain item 且 active」的 allocation；raw TCP 到 non-CF 節點 IP 才通得過
-- Altare domain item：`mqtt.respark.cloud` → allocationId 107845（POST API 帶 `allocationId` 欄位；kind 只有 https 可用，"tcp" 會被歸一化成 https）；狀態 verifying 中
-- CF DNS：`mqtt.respark.cloud` 原 CNAME→edge.go.altare.global（CF proxied，104.18.x **不收 26796 非標 port**）→ 改 **A → 172.241.7.103（sg-sgp07 節點公網 IP）DNS-only**
-- ⚠️ 二世界待判：若 Altare 驗證堅持 CNAME 且 DNAT 以 active 为前提 → 退回用 `sg-sgp07.altare.global:26796` 當 device host（節點綁定，遷移時改）；若 A record 不影響 DNAT → mqtt.respark.cloud 為正式 host
-- 端到端測試待 active/拒驗證後執行（mosquitto_pub -h <host> -p 26796 -u testen -P <出廠pw>）
+- Altare domain item：`mqtt.respark.cloud` → allocationId 107845（POST API 帶 `allocationId` 欄位；kind 只有 https 可用，"tcp" 會被歸一化成 https）
+- **驗證卡死病因（12-16）**：domain item 走 Cloudflare for SaaS——`status: verifying` 时**必查 GET domains 的 `verification` 欄位**：要求 TXT `_cf-custom-hostname.mqtt.respark.cloud = <item id>`（值在 API 回傳裡，直接 CF API 建）。缺 TXT＝永遠 verifying＝edge 不开 DNAT。補 TXT 後等 CF 驗證週期（10-60min）
+- CF DNS：`mqtt.respark.cloud` CNAME→edge.go.altare.global（DNS-only）；raw TCP 端點＝節點 IP 172.241.7.103:26796（active 後開）；A 記錄直連版本被驗證需求否決（verification 堅持 CNAME）
 
 ## 裝置遷移憑證（出厂共用帳號映射）
 - `testen/0401910433`（出廠帳號，全部未遷移電池共用）→ 已加入 respark.passwd + ACL 限定 `Enertek/2009XXXXXX/#`
