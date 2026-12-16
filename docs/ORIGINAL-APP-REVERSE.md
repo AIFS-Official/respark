@@ -130,4 +130,47 @@
 測試帳號 `plants:[]`——所有 `/v1/plant/*` 設定要 `plant_id`，即**必須綁定一台電池**才能讀到 application-mode 全碼表與 reserve-limit 真實欄位。三選一：
 1. 拿擁有者電池序號＋驗證碼綁到測試帳號（唯讀，不發控制指令）→ 需擁有者提供 welcome pack 的 serial/code
 2. 請擁有者放行後從 gateway 本地讀 serial 綁定（P0 已證 SSH 可用），綁定只為讀設定不發寫入
-3. 先不綁，用 FAQ 定義＋register map（reference/）先做 ReSpark 介面，綁定留到 P0 實機一起做
+3. 先不綁，用 FAQ 定義＋register map（reference/）先做 ReSpark 介面，綁定留到實機一起做
+   → **12-16 實測：此路徑成為唯一路。綁定 POST /v1/plant/add-plant 回 500 "Failed to open DB connection (111)"（重試 2 次一致）——User 庫活（登入/註冊/profile 正常）、Plant 庫已死。Portal 為殭屍：可登入、無處綁電池。欄位級 schema 改由設備端逆向取得（附錄 B）。**
+
+---
+
+## 附錄 B：設備端協定全貌（Gateway 逆向，2026-12-16）
+> 途徑： 外地→tailnet→住家 gateway SSH 唯讀（HTTP 200、SSH :34522 通，RTT≈350ms）。全程唯讀＋scp 取檔本地解剖，未執行設備端任何寫入。
+
+### B1. 設備身分（/etc/config/wireless + /apps/data/system_conf.data，明文定長欄）
+- Gateway `sn=2009XXXXXX`（＝配網 AP 的 SSID 與密碼）；電池 `devsn=0372XXXXXX`
+- 藍牙廣告名 **`BT0372XXXXXX`**（BT＋devsn）→ 電池↔gateway 為 BLE 承載 Modbus-style 幀（社群 openhomepower-hass-protocol.py 的幀格式吻合：addr+func+devsn+start+nbytes+CRC）
+- system_conf 內有代碼欄 `123456`（疑似控制碼，與預設網頁/SSH 密碼同值）；另存家裡 WiFi SSID/密碼、DNS(12.0.0.1, 8.8.8.8)
+- `/tmp/we2.ping` 心跳 → cron 每 2 分鐘檢查，斷 300s **整機 reboot**（10 月底連環重啟根因）
+
+### B2. 雲協定＝Modbus 幀 over MQTT（weMonitorService, 170KB MIPS/musl/stripped, libmosquitto）
+% s ＝設備序號。上行 `…/Output`（設備 publish），下行 `…/Input`（設備 subscribe，雲下發）：
+
+| 方向 | Topic |
+|---|---|
+| ↑ | `Enertek/{sn}/Read_All_Input_Registers/Output` |
+| ↑ | `Enertek/{sn}/Read_All_Hold_Registers/Output` |
+| ↓→↑ | `Enertek/{sn}/Read_Register/Input`（讀單暫存器） |
+| ↓ | `Enertek/{sn}/Write_Register/Input`（**設定寫入就是這支**） |
+| ↓→↑ | `Enertek/{sn}/DataTransmission/Input` |
+| ↓ | `Enertek/{sn}/Upgrade/Input`（OTA） |
+| ↓→↑ | `Enertek/{sn}/Read_All_Input_Registers/Input`、`.../Read_All_Hold_Registers/Input` |
+| LWT | `Enertek/{sn}/Lwt`（在離線殭屍訊息） |
+| 測試 | `Enertek/{sn}/TestIn` |
+
+Payload 為 Modbus 暫存器幀（`decodeDeviceMsg/encodeDeviceData startAddress 0x%x`）→ **register map 用社群已解譯的 BATTERY-PARAMETERS.md 即可對映**。
+
+### B3. 原廠「改雲」的實體開關
+`uci set we2.mqtt.host=<自家 broker>`（+user/pwd）→ `/etc/init.d/... restart`。即「把電池連線目標轉到 ReSpark VPS」**只需改這三個欄位**（或改 DNS 指到自家 broker IP 亦可零寫入觀察）。離線補傳：`wedata.db.history`（datatype+nosend+payload 佇列，seq 已至 56486——雲死期間資料曾大量積壓後被清）。
+
+### B4. 安全觀察（出廠狀態）
+- 出廠 `.ssh/id_rsa`（2022-03-17）＋ known_hosts `<removed-ip>:34522`＝**阿里雲上海** —— 原廠遠端支援反向 SSH 隧道（autossh -R 2222:localhost:22；本機 config enabled=0 且為佔位值，推測出廠註冊時啟用過）
+- 全設備同一預設密碼 `123456`（web/SSH/control code）＝ReSpark 上線必須**逐機改密**的教訓
+- web 登入 homepower/123456；SSH homepower@:34522/123456（P0 記錄）
+
+### B5. 對 ReSpark 產品形態的最終印證（擁有者 12-16 定調）
+> 「做一個網站替代原廠方案＋特便宜的訂閱。把電池連線目標轉到我們自己的 VPS，讓用戶 24/7 用 web app 管理電池。」
+- **Server**：mosquitto（吃 `Enertek/{sn}/…` topic 協定＝零韌體改動）＋ `/v1/...` REST（可 1:1 抄原廠契約，附錄 A）＋ PWA 前端（設定面照原廠資訊架構）
+- **切入動作**：改 gateway `we2.mqtt.host` → ReSpark VPS（3 個 uci 欄位，可回滾）
+- **市場空位已實證**：原廠 Plant DB 已死、App 全區下架、官網主域掛——用戶剩餘選項只剩「磚」或 ReSpark。

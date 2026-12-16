@@ -390,6 +390,13 @@ Agent 是唯一的加密邊界，且**出站連線即可**（用戶免公網 IP�
 
 ## 6. 工作日誌
 
+### 2026-12-16（維護 agent，附錄 B：gateway 協定逆向＋綁定探測）
+- 外地→tailnet→住家 gateway **連通實證**（HTTP 200＋SSH 讀取，RTT≈350ms；路由經 bangkok 節點的 subnet route，home-server 未動 accept-routes）。
+- 綁定探測 `POST /v1/plant/add-plant` → 500 DB connection refused ×2：**原廠 Plant DB 已死**（User 庫活）。欄位級 schema 轉設備端逆向。
+- 取證（全程唯讀）：devsn=0372XXXXXX、BLE 名 `BT0372XXXXXX`、控制碼欄 123456、MQTT 改雲開關＝`we2.mqtt.host` 三欄位、**topic 協定全表**（`Enertek/{sn}/{Read|Write}_Register|DataTransmission|Upgrade|Read_All_*/{Input,Output}` ＋ Lwt）、看門狗 reboot 設計、原廠阿里雲後門 `<removed-ip>:34522`。
+- 證據存 `reference/gateway-artifacts/`（bin＋conf 樣本，含敏感欄，倉若公開須去敏感化）；結論在 docs/ORIGINAL-APP-REVERSE.md 附錄 B。
+- 擁有者定調產品形態：替代原廠網站＋低價訂閱＋電池轉連自家 VPS＋24/7 web app。
+
 ### 2026-12-16（維護 agent，原廠 App 逆向）
 - 下載並驗明 Play 簽章正身的原廠 APK（sha256 `dd578d32…43675a`，存 `reference/original-app/`）。
 - **定論：原廠 App＝純 WebView 殼；全部功能在 Portal（React SPA）＋ api2 REST（兩者均線上存活，app token `cb3f4990-…` 取自前端）**。67 個端點全目錄與設定面清單見 `docs/ORIGINAL-APP-REVERSE.md`。
