@@ -5,6 +5,7 @@ Plain-text agent protocol (busybox-friendly, no JSON escaping):
   POST /agent/ack?sn=&token=   <- body = execution output (urlencoded)
 """
 import hashlib
+import json
 import re
 import secrets
 import sqlite3
@@ -219,6 +220,27 @@ def devices(request: Request):
             (u["id"],),
         ).fetchall()
     return {"devices": [dict(r) for r in rows]}
+
+
+@app.get("/api/telemetry")
+def telemetry(request: Request, sn: str = ""):
+    u = require_user(request)
+    with db() as c:
+        mine = {r["sn"] for r in c.execute(
+            "SELECT sn FROM devices WHERE user_id=?", (u["id"],))}
+    if sn and sn not in mine:
+        raise HTTPException(403, "not your device")
+    f = Path(__file__).parent / "telemetry.json"
+    try:
+        raw = json.loads(f.read_text())
+    except Exception:
+        raw = {}
+    out = {}
+    for topic, val in raw.items():
+        parts = topic.split("/")
+        if len(parts) >= 2 and parts[1] in mine and (not sn or parts[1] == sn):
+            out[topic] = val
+    return {"telemetry": out}
 
 
 # ---------- agent channel (plain text, busybox-friendly) ----------

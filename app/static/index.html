@@ -50,6 +50,11 @@ button.sec{background:#333}
   <div id="actions"></div>
 </div>
 
+<div class="card hidden" id="telebox">
+  <b>電池實時狀態</b>
+  <pre id="tele" style="white-space:pre-wrap;font-size:.75em;color:#9cd">等待數據…</pre>
+</div>
+
 <div id="log"></div>
 </main>
 <script>
@@ -84,8 +89,24 @@ async function afterLogin(){
         $('actions').innerHTML += `<button onclick="migrate('${dv.sn}')">🚚 搬進 ReSpark（自動遷移）</button>`;
       else
         $('actions').innerHTML += `<button class="sec" onclick="rollback('${dv.sn}')">回原廠雲（回滾）</button>`;
+      if(dv.migrated) startTele(dv.sn);
     }
   }catch(e){ say('session 失效，請重新登入'); }
+}
+let teleTimer = null;
+function startTele(sn){
+  if(teleTimer) return;
+  $('telebox').classList.remove('hidden');
+  const pull = async () => {
+    try{
+      const d = await api('/api/telemetry?sn='+sn, null, 'GET');
+      const rows = Object.entries(d.telemetry)
+        .sort((a,b)=>b[1].ts-a[1].ts).slice(0,10)
+        .map(([t,v]) => `${new Date(v.ts*1000).toLocaleTimeString()}  ${t.replace('Enertek/'+sn+'/','')}  ${v.payload.slice(0,90)}`);
+      $('tele').textContent = rows.length ? rows.join('\n') : '等待數據…（電池通電後纔會講話）';
+    }catch(e){}
+  };
+  pull(); teleTimer = setInterval(pull, 5000);
 }
 async function claim(){ try{ const d=await api('/api/claim',{sn:$('sn').value}); $('claimout').textContent='綁定成功 ✓'; afterLogin(); }catch(e){ $('claimout').textContent='✗ '+e.message; } }
 async function migrate(sn){ try{ await api('/api/migrate',{sn}); log('指令已排程 — 電池每 60 秒取件，請保持供電'); setTimeout(afterLogin, 15000); }catch(e){ log('✗ '+e.message); } }
