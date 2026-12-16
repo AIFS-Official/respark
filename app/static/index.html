@@ -2,102 +2,94 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ReSpark — 電池重生</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ReSpark — 電池續航服務</title>
+<meta name="description" content="Homepower 電池的免費雲端服務：註冊、綁定、搬遷，24/7 上線。">
 <link rel="icon" href="/icon-192.png?v=2">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
-<link rel="manifest" href="/manifest.json">
+<link rel="manifest" href="/manifest.json?v=2">
 <meta name="theme-color" content="#0B0F14">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="ReSpark">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="Homepower 電池的續命服務：註冊、綁定、一鍵搬遷，24/7 不斷線。">
+<meta name="apple-mobile-web-app-title" content="ReSpark">
 <style>
 :root{
   --bg:#0B0F14; --panel:#121923; --panel2:#0E141C; --line:#1F2A38;
-  --ink:#E8EEF4; --ink2:#9FB0C0; --ink3:#66788A;
+  --ink:#E8EEF4; --ink2:#B6C2CF; --ink3:#8B98A8;
   --g1:#34d399; --g2:#a3e635; --danger:#f87171; --warn:#fbbf24;
-  --r:14px;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
 body{
-  margin:0;background:
-    radial-gradient(1200px 500px at 80% -10%, rgba(52,211,153,.07), transparent 60%),
-    radial-gradient(900px 400px at -10% 110%, rgba(163,230,53,.05), transparent 60%),
-    var(--bg);
-  color:var(--ink);
+  margin:0;background:var(--bg);color:var(--ink);
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC",system-ui,sans-serif;
-  -webkit-font-smoothing:antialiased; line-height:1.55;
+  -webkit-font-smoothing:antialiased;line-height:1.55;
 }
-main{max-width:520px;margin:0 auto;padding:28px 20px 64px}
+main{max-width:520px;margin:0 auto;padding:24px 20px 56px}
 a{color:var(--g1)}
-/* header */
-header{display:flex;align-items:center;gap:12px;margin-bottom:6px}
-.logo{width:38px;height:32px;flex:none;filter:drop-shadow(0 0 14px rgba(52,211,153,.35))}
-.wordmark{font-size:22px;font-weight:800;letter-spacing:-.02em}
+header{display:flex;align-items:center;gap:11px}
+header svg{width:34px;height:29px;flex:none}
+.wordmark{font-size:20px;font-weight:800;letter-spacing:-.02em}
 .wordmark b{background:linear-gradient(90deg,var(--g1),var(--g2));-webkit-background-clip:text;background-clip:text;color:transparent}
-.tagline{color:var(--ink2);font-size:13.5px;margin:10px 2px 22px}
-/* steps */
-.steps{display:flex;gap:8px;margin:0 0 18px}
-.step{flex:1;padding:9px 10px;border:1px solid var(--line);border-radius:10px;font-size:12px;color:var(--ink3);background:var(--panel2);display:flex;gap:7px;align-items:center;transition:all .3s}
-.step .dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink3);display:inline-flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:800;flex:none}
-.step.on{border-color:rgba(52,211,153,.5);color:var(--ink)}
-.step.on .dot{border-color:var(--g1);background:var(--g1);color:#06281c}
-/* cards */
-.card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:var(--r);padding:18px;margin:14px 0;box-shadow:0 8px 28px rgba(0,0,0,.25)}
+.hspacer{flex:1}
+.who{font-size:13px;font-weight:600;color:var(--g1);max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+a.out{font-size:13px;color:var(--ink2);text-decoration:none}
+a.out:hover{color:var(--ink)}
+/* 3-step stepper */
+.rail{display:flex;align-items:flex-start;gap:0;margin:18px 4px 2px}
+.stp{display:flex;flex-direction:column;align-items:center;gap:5px;width:64px;flex:none}
+.stp .num{width:22px;height:22px;border-radius:50%;border:1.5px solid #33455A;color:var(--ink3);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.stp .lbl{font-size:11px;color:var(--ink3);white-space:nowrap}
+.stp.done .num{border-color:#10B981;background:#10B981;color:#fff}
+.stp.done .lbl{color:var(--ink2)}
+.stp.cur .num{border-color:var(--ink);background:var(--ink);color:#0B0F14;font-weight:800}
+.stp.cur .lbl{color:var(--ink);font-weight:600}
+.conn{flex:1;height:1.5px;background:#243240;margin-top:11px}
+.conn.on{background:#10B981}
+.card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}
 .card h2{font-size:15px;margin:0 0 4px;font-weight:700}
 .card .sub{font-size:12.5px;color:var(--ink3);margin:0 0 12px}
-label{display:block;font-size:12px;color:var(--ink2);margin:10px 0 4px}
-input{
-  width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);
-  background:#0A0F15;color:var(--ink);font-size:15px;outline:none;transition:border .2s, box-shadow .2s;
-}
-input:focus{border-color:var(--g1);box-shadow:0 0 0 3px rgba(52,211,153,.15)}
-button{
-  width:100%;padding:12px;margin-top:10px;border:none;border-radius:10px;cursor:pointer;
-  font-size:15px;font-weight:700;color:#06281c;
-  background:linear-gradient(90deg,var(--g1),var(--g2));
-  transition:transform .1s, filter .2s;
-}
-button:hover{filter:brightness(1.08)} button:active{transform:scale(.99)}
-button:disabled{opacity:.55;cursor:wait}
-button.sec{background:transparent;color:var(--ink2);border:1px solid var(--line);font-weight:600}
-/* pills & devices */
-.pill{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:99px;border:1px solid;vertical-align:2px}
+label{display:block;font-size:12px;color:var(--ink2);margin:12px 0 4px}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid #2A3A4C;background:#0A0F15;color:var(--ink);font-size:15px;outline:none;transition:border .2s,box-shadow .2s}
+input:focus{border-color:var(--g1);box-shadow:0 0 0 3px rgba(52,211,153,.14)}
+button{width:100%;padding:12px;margin-top:10px;border:none;border-radius:10px;cursor:pointer;font-size:14.5px;font-weight:700;color:#fff;background:#10B981;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+button.primary-ghost{background:transparent;color:var(--ink2);border:1px solid var(--line)}
+button:hover{background:#0EA372} button:disabled{opacity:.45;cursor:not-allowed}
+button.txt{background:none;border:none;color:var(--ink2);font-weight:600;font-size:13px;padding:8px;width:auto;display:block;margin:10px auto 0}
+button.txt:hover{background:none;color:var(--ink);text-decoration:underline}
+button.sec{background:transparent;color:var(--ink);border:1px solid #3A4B5E;font-weight:600}
+button.sec:hover{background:rgba(255,255,255,.04)}
+.row{display:flex;gap:8px}
+.kv{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;padding:9px 0;border-bottom:1px solid var(--line)}
+.kv:last-child{border-bottom:none}
+.kv b{font-weight:600;font-size:13px}
+.pill{display:inline-flex;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:99px;border:1px solid;white-space:nowrap}
 .pill.live{color:var(--g1);border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.08)}
-.pill.idle{color:var(--ink3);border-color:var(--line);background:var(--panel2)}
-.dev{padding:12px 0;border-bottom:1px dashed var(--line)}
-.dev:last-child{border-bottom:none}
-.dev .sn{font-family:ui-monospace,Menlo,monospace;font-size:15px;font-weight:700;letter-spacing:.03em}
-.dev .meta{font-size:12px;color:var(--ink3);margin-top:2px}
-/* telemetry */
-pre#tele{
-  margin:8px 0 0;padding:12px;background:#0A0F15;border:1px solid var(--line);border-radius:10px;
-  font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:#8fd8b8;white-space:pre-wrap;word-break:break-all;
-  max-height:220px;overflow:auto;
-}
-.livebar{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--g1);margin-top:6px}
-.livebar .pulse{width:8px;height:8px;border-radius:50%;background:var(--g1);animation:p 1.6s infinite}
-@keyframes p{0%,100%{box-shadow:0 0 0 0 rgba(52,211,153,.5)}60%{box-shadow:0 0 0 7px rgba(52,211,153,0)}}
-/* msgs */
-#msg{font-size:12.5px;margin-top:9px;min-height:1em;color:var(--warn)}
+.pill.idle{color:#B6C2CF;border-color:#3A4B5E;background:#141C26}
+.pill.warn{color:var(--warn);border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.06)}
+table.tele{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+table.tele th{font-size:11px;color:var(--ink3);text-align:left;font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line)}
+table.tele td{padding:7px 6px;border-bottom:1px solid #16202c;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+table.tele tr:last-child td{border-bottom:none}
+table.tele td.v{color:#8fd8b8}
+.livebar{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--g1)}
+.livebar .pulse{width:7px;height:7px;border-radius:50%;background:var(--g1);animation:p 1.6s infinite}
+@keyframes p{0%,100%{box-shadow:0 0 0 0 rgba(52,211,153,.5)}60%{box-shadow:0 0 0 6px rgba(52,211,153,0)}}
+#msg{font-size:12.5px;margin-top:10px;min-height:1em;color:var(--warn)}
 #msg.ok{color:var(--g1)}
-#log{margin-top:14px;padding:11px 12px;background:#0A0F15;border:1px solid var(--line);border-radius:10px;
-  font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--ink2);white-space:pre-wrap;display:none}
-.hidden{display:none}
 .small{font-size:12px;color:var(--ink3)}
-.mebar{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.mebar .who{font-size:13.5px;font-weight:700;color:var(--g1)}
-.mebar button{width:auto;margin:0;padding:7px 14px;font-size:12.5px}
-footer{margin-top:34px;text-align:center;font-size:11.5px;color:var(--ink3)}
-footer .flogo{height:14px;vertical-align:-3px;margin-right:5px}
+.hidden{display:none}
+.pin{display:flex;gap:6px;margin:20px 0 4px}
+.pin input{flex:1;min-width:0;text-align:center;font-size:19px;font-family:ui-monospace,Menlo,monospace;padding:12px 0;letter-spacing:0}
+.pin input::placeholder{color:#3C4A5C}
+footer{margin-top:30px;text-align:center;font-size:11.5px;color:var(--ink3);line-height:1.9}
+footer a{color:var(--ink3)}
 </style>
 </head>
 <body>
 <main>
 <header>
-  <svg class="logo" viewBox="0 0 56 48" fill="none" aria-label="ReSpark logo">
+  <svg viewBox="0 0 56 48" fill="none" aria-label="ReSpark">
     <defs><linearGradient id="rs" x1="0" y1="0" x2="56" y2="48" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#a3e635"/>
     </linearGradient></defs>
@@ -106,83 +98,68 @@ footer .flogo{height:14px;vertical-align:-3px;margin-right:5px}
     <path d="M25 13.5 L14.5 26.8 L21.5 26.8 L19.5 34.5 L30.5 21.5 L23.5 21.5 Z" fill="url(#rs)"/>
   </svg>
   <div class="wordmark">Re<b>Spark</b></div>
+  <div class="hspacer"></div>
+  <span class="who hidden" id="me"></span>
+  <a class="out hidden" id="logout" href="#" onclick="logout();return false">登出</a>
 </header>
-<div class="tagline">原廠雲退場了，你的電池沒有。<br>註冊、綁定、一鍵搬遷——讓 Homepower 電池繼續為你工作。</div>
 
-<div class="steps" id="steps">
-  <div class="step" id="st1"><span class="dot">1</span>註冊</div>
-  <div class="step" id="st2"><span class="dot">2</span>驗證信箱</div>
-  <div class="step" id="st3"><span class="dot">3</span>綁定電池</div>
-  <div class="step" id="st4"><span class="dot">4</span>一鍵搬遷</div>
-  <div class="step" id="st5"><span class="dot">5</span>完成入住</div>
+<div class="rail hidden" id="rail">
+  <div class="stp" id="s1"><span class="num">1</span><span class="lbl">驗證信箱</span></div><span class="conn" id="c1"></span>
+  <div class="stp" id="s2"><span class="num">2</span><span class="lbl">綁定電池</span></div><span class="conn" id="c2"></span>
+  <div class="stp" id="s3"><span class="num">3</span><span class="lbl">搬移雲端</span></div>
 </div>
 
 <div class="card" id="auth">
-  <div id="regbox">
-    <h2>開始使用</h2>
-    <p class="sub">免費帳號即可查看設備狀態；訂閱版解鎖遠端功能調整。</p>
-    <p class="sub" style="margin-top:-6px"><strong style="color:var(--g2)">全程免費</strong>——興趣專案，不收訂閱費；喜歡的話主頁有打氣捐款。</p>
-    <label>Email</label>
-    <input id="email" type="email" placeholder="you@example.com" autocomplete="email">
-    <p class="sub" style="margin-top:4px">註冊後會寄一封驗證信到你的信箱，點選連結即可啟用帳號。</p>
-    <label>密碼</label>
-    <input id="pw" type="password" placeholder="至少 8 碼" autocomplete="current-password">
-    <button onclick="reg()">註冊新帳號</button>
-    <button class="sec" onclick="login()">既有帳號登入</button>
-  </div>
-  <div id="mebox" class="hidden mebar">
-    <span class="who" id="me">已登入</span>
-    <button class="sec" onclick="logout()">登出</button>
-  </div>
+  <h2>開始使用</h2>
+  <p class="sub">將 Homepower 電池接上 ReSpark 雲端。免費，無需訂閱。</p>
+  <label>Email</label>
+  <input id="email" type="email" placeholder="you@example.com" autocomplete="email">
+  <label>密碼</label>
+  <input id="pw" type="password" placeholder="至少 8 碼" autocomplete="current-password">
+  <button onclick="reg()">建立帳號</button>
+  <button class="sec" onclick="login()">既有帳號登入</button>
   <div id="msg"></div>
+  <p class="sub" style="margin:12px 0 0">註冊即同意<a href="/legal/terms">條款</a>・<a href="/legal/privacy">隱私</a>・<a href="/legal/refund">退款</a>政策。與 Energizer／Homepower 無隸屬關係。</p>
+</div>
+
+<div class="card hidden" id="vbox">
+  <h2>驗證信箱</h2>
+  <p class="sub">驗證信已寄至 <strong id="vmail" style="word-break:break-all;color:var(--ink)"></strong>，請輸入信中的 8 位驗證碼。</p>
+  <div class="pin" id="pin"></div>
+  <button id="vbtn" onclick="enterV()" disabled>確認驗證</button>
+  <button class="txt" id="resendbtn" onclick="resendV()">重新發送驗證信</button>
 </div>
 
 <div class="card hidden" id="claimbox">
-  <h2>綁定電池</h2>
-  <p class="sub">序號印在 Gateway 機壳底部（8–16 位數字）</p>
-  <input id="sn" inputmode="numeric" placeholder="例：2009XXXXXX">
-  <button onclick="claim()">綁定</button>
-  <div id="claimout" class="small"></div>
+  <h2>連結設備</h2>
+  <p class="sub">序號印在 Gateway 機壳底部（8–16 位數字）。</p>
+  <div class="row">
+    <input id="sn" inputmode="numeric" placeholder="例：2009XXXXXX" style="margin-top:10px">
+    <button style="width:auto;margin-top:10px" onclick="claim()">綁定</button>
+  </div>
 </div>
 
 <div class="card hidden" id="devbox">
-  <h2>我的設備</h2>
-  <div id="devlist"></div>
+  <h2>設備</h2>
+  <div id="devlist" style="margin:8px 0 6px"></div>
   <div id="actions"></div>
 </div>
 
 <div class="card hidden" id="telebox">
   <h2>實時狀態</h2>
-  <div class="livebar"><span class="pulse"></span>即時接收中（每 5 秒更新）</div>
-  <pre id="tele">等待數據…（電池通電後纔會講話）</pre>
-</div>
-
-<div class="card hidden" id="vbox">
-  <h2>最後一步：驗證你的信箱</h2>
-  <p class="sub">驗證信已經寄到 <strong id="vmail"></strong>，點信裡的「驗證我的信箱」按鈕後，回到這裡就會自動放行。</p>
-  <p class="sub" style="margin-top:-4px">沒收到？檢查垃圾郵件夾，或 <a href="#" onclick="resendV();return false">重新發送</a>。</p>
-  <label style="margin-top:10px">也可以手動輸入信裡的 8 位驗證碼</label>
-  <div style="display:flex;gap:8px;align-items:center">
-    <input id="vcode" inputmode="numeric" maxlength="8" placeholder="00000000" style="flex:1">
-    <button onclick="enterV()">送出</button>
-  </div>
+  <div class="livebar"><span class="pulse"></span>即時接收中，每 5 秒更新</div>
+  <table class="tele"><thead><tr><th>項目</th><th>數值</th><th>更新時間</th></tr></thead><tbody id="telebody"><tr><td colspan="3" class="small">等待數據——電池通電後開始回報。</td></tr></tbody></table>
+  <p class="sub" style="margin:10px 0 0">數據為唯讀顯示；遠端調整功能開發中。</p>
 </div>
 
 <div class="card hidden" id="subbox">
-  <h2>訂閱</h2>
-  <div class="sub" id="subinfo" style="margin:0 0 12px">—</div>
+  <h2>支持這個專案</h2>
+  <p class="sub">服務免費運作，伺服器與郵件由維護者自付。若覺得有用，歡迎一次性支持。</p>
   <div id="subbtns"></div>
 </div>
 
-<div id="log"></div>
-
 <footer>
-  <svg class="flogo" viewBox="0 0 56 48" fill="none"><rect x="3.5" y="10" width="41" height="28" rx="7" stroke="#66788A" stroke-width="4.5"/><rect x="47.5" y="18.5" width="5.5" height="11" rx="2.5" fill="#66788A"/><path d="M25 13.5 L14.5 26.8 L21.5 26.8 L19.5 34.5 L30.5 21.5 L23.5 21.5 Z" fill="#66788A"/></svg>
-  ReSpark · 電池續命服務 · 問題回報 support@respark.cc<br>
-  <a href="/legal/terms" style="color:var(--ink3)">Terms</a> ·
-  <a href="/legal/privacy" style="color:var(--ink3)">Privacy</a> ·
-  <a href="/legal/refund" style="color:var(--ink3)">Refunds</a><br>
-  獨立專案，與 Energizer Brands／Homepower 無隸屬關係 · Not affiliated with Energizer Brands or Homepower.
+  <a href="/legal/terms">條款</a> · <a href="/legal/privacy">隱私</a> · <a href="/legal/refund">退款</a> · support@respark.cc
 </footer>
 </main>
 
@@ -190,61 +167,88 @@ footer .flogo{height:14px;vertical-align:-3px;margin-right:5px}
 let tok = localStorage.getItem('respark_tok') || '';
 const $ = id => document.getElementById(id);
 function say(t, ok){ const m=$('msg'); m.textContent=t; m.className = ok ? 'ok' : ''; }
-function log(t){ $('log').style.display='block'; $('log').textContent += '\n> ' + t; }
 function busy(on){ document.querySelectorAll('button').forEach(b=>b.disabled=on); }
-function setStep(n){ for(let i=1;i<=3;i++) $('st'+i).classList.toggle('on', i<=n); }
+function rail(n){ // 0 none · 1 verify · 2 bind · 3 migrate · 4 done (hide)
+  $('rail').classList.toggle('hidden', n===0 || n===4);
+  [1,2,3].forEach(i=>{
+    const el = $('s'+i), num = el.querySelector('.num');
+    el.className = 'stp' + (i<n ? ' done' : i===n ? ' cur' : '');
+    num.textContent = i<n ? '✓' : i;
+    if(i<3) $('c'+i).classList.toggle('on', n>i);
+  });
+}
 async function api(path, body, method){
-  const r = await fetch(path, {method: method||'POST',
-    headers:{'content-type':'application/json','authorization':'Bearer '+tok},
-    body: body?JSON.stringify(body):undefined});
+  const r = await fetch(path, {method: method||(body!==undefined?'POST':'GET'),
+    headers:{'content-type':'application/json', ...(tok?{'authorization':'Bearer '+tok}:{})},
+    body: body!==undefined && (method||'POST')!=='GET' ? JSON.stringify(body) : undefined});
+  if(r.status===401){ localStorage.removeItem('respark_tok'); tok=''; throw new Error('請重新登入'); }
   const d = await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(d.detail ? (typeof d.detail==='string'?d.detail:JSON.stringify(d.detail)) : r.status);
+  if(!r.ok) throw new Error(d.detail ? (typeof d.detail==='string'?d.detail:JSON.stringify(d.detail)) : 'HTTP '+r.status);
   return d;
 }
-async function reg(){ busy(1); try{ await api('/api/register',{email:$('email').value,password:$('pw').value}); await api('/api/login',{email:$('email').value,password:$('pw').value}).then(d=>{tok=d.token;localStorage.setItem('respark_tok',tok);}); say('帳號建好了！驗證信已寄出，收信點鈕即完成',1); afterLogin(); }catch(e){ say('✗ '+e.message); } finally{ busy(0); } }
-async function login(){ busy(1); try{ const d=await api('/api/login',{email:$('email').value,password:$('pw').value}); tok=d.token; localStorage.setItem('respark_tok',tok); say(''); afterLogin(); }catch(e){ say('✗ '+e.message); } finally{ busy(0); } }
+async function reg(){ busy(1); try{
+  await api('/api/register',{email:$('email').value,password:$('pw').value});
+  await api('/api/login',{email:$('email').value,password:$('pw').value}).then(d=>{tok=d.token;localStorage.setItem('respark_tok',tok);});
+  afterLogin();
+}catch(e){ say(e.message); } finally{ busy(0); } }
+async function login(){ busy(1); try{
+  const d=await api('/api/login',{email:$('email').value,password:$('pw').value});
+  tok=d.token; localStorage.setItem('respark_tok',tok); afterLogin();
+}catch(e){ say(e.message); } finally{ busy(0); } }
 function logout(){ tok=''; localStorage.removeItem('respark_tok'); location.reload(); }
+
 async function afterLogin(){
   try{
     const me = await api('/api/me', null, 'GET');
-    $('regbox').classList.add('hidden'); $('mebox').classList.remove('hidden');
+    $('auth').classList.add('hidden'); $('me').classList.remove('hidden'); $('logout').classList.remove('hidden');
+    $('me').textContent = me.email;
     if(!me.verified){
-      $('vbox').classList.remove('hidden');
-      $('vmail').textContent = me.email;
-      setStep(1);
+      $('vbox').classList.remove('hidden'); $('vmail').textContent = me.email;
+      buildPin(); boxFocus();
+      $('me').textContent = ''; $('logout').textContent = '改信箱';
+      rail(1);
       try{ await api('/api/verify-send', null, 'POST'); }catch(e){}
       if(!window._vpoll){ window._vpoll = setInterval(async()=>{
-        try{ const m2 = await api('/api/me', null, 'GET'); if(m2.verified){ clearInterval(window._vpoll); window._vpoll=null; afterLogin(); } }catch(e){}
+        try{ const m2 = await api('/api/me', null, 'GET');
+          if(m2.verified){ clearInterval(window._vpoll); window._vpoll=null; afterLogin(); } }catch(e){}
       }, 3000); }
       return;
     }
     if(window._vpoll){ clearInterval(window._vpoll); window._vpoll=null; }
     $('vbox').classList.add('hidden');
+    $('me').textContent = me.email; $('logout').textContent = '登出';
     $('claimbox').classList.remove('hidden'); $('devbox').classList.remove('hidden');
-    setStep(2);
     renderSub();
-    const d = await api('/api/devices',null,'GET');
-    $('devlist').innerHTML = d.devices.length ? '' : '<div class="small">還沒有綁定設備——先完成下面的綁定。</div>';
+    const d = await api('/api/devices', null, 'GET');
+    const claimed = d.devices.length > 0;
+    rail(claimed ? 3 : 2);
+    $('claimbox').classList.toggle('hidden', claimed);
+    let allMig = claimed, migratedSn = null;
+    $('devlist').innerHTML = d.devices.map(dv=>{
+      let pill = dv.migrated ? '<span class="pill live">ReSpark</span>' : '<span class="pill warn">原廠雲</span>';
+      if(dv.last_seen){ const age = Math.round(Date.now()/1000 - dv.last_seen);
+        if(age > 300) pill = '<span class="pill idle">離線 ' + Math.round(age/60) + ' 分鐘</span>'; }
+      else pill = '<span class="pill idle">未上線</span>';
+      if(dv.migrated) migratedSn = dv.sn;
+      else allMig = false;
+      const name = dv.model==='gateway' ? '充電器 Gateway' : '電池 Battery';
+      return `<div class="kv"><span>${name}　<b>${dv.sn}</b></span>${pill}</div>`;
+    }).join('') || '<p class="small">尚未綁定設備。</p>';
     $('actions').innerHTML = '';
-    let claimed = d.devices.length>0, allMig = claimed;
-    for(const dv of d.devices){
-      const seen = dv.last_seen ? new Date(dv.last_seen*1000).toLocaleString() : '從未上線';
-      const pill = dv.migrated ? '<span class="pill live">已入住 ReSpark</span>' : '<span class="pill idle">原廠雲</span>';
-      $('devlist').innerHTML += `<div class="dev"><span class="sn">${dv.sn}</span> ${pill}<div class="meta">最後心跳：${seen}</div></div>`;
-      if(!dv.migrated)
-        $('actions').innerHTML += `<button id="migbtn" onclick="migrate('${dv.sn}')">一鍵搬進 ReSpark</button>`;
-      else{
-        $('actions').innerHTML += `<button class="sec" id="rbbtn" onclick="rollback('${dv.sn}')">回滾至原廠雲</button>`;
-        $('actions').innerHTML += `<p class="sub" style="margin-top:8px">數據與設定為唯讀顯示；遠端調整功能開發中，一樣免費。</p>`;
-      }
-      if(!dv.migrated) allMig = false;
-      if(dv.migrated) startTele(dv.sn);
+    d.devices.filter(x=>!x.migrated).forEach(dv=>{
+      $('actions').innerHTML += `<button onclick="migrate('${dv.sn}')">搬移到 ReSpark 雲端</button>`; });
+    if(allMig){
+      d.devices.forEach(dv=>{ $('actions').innerHTML += `<button class="sec" onclick="rollback('${dv.sn}')">回到原廠雲端</button>`; });
+      rail(4);
     }
-    if(claimed) setStep(3);
-    if(allMig) setStep(5);
-  }catch(e){ say('session 已失效，請重新登入'); }
+    if(migratedSn) startTele(migratedSn);
+  }catch(e){ say(e.message); }
 }
+async function claim(){ busy(1); try{ await api('/api/claim',{sn:$('sn').value.trim()}); afterLogin(); }
+  catch(e){ say(e.message); } finally{ busy(0); } }
+
 let teleTimer = null;
+const FLD = {pct:'剩餘容量',soh:'健康度',rem:'實際容量',cap:'設計容量',v:'電壓',t:'溫度',cv1:'電芯 1',cv2:'電芯 2',cv3:'電芯 3',cyc:'循環次數',status:'狀態',fault:'故障碼',chg:'充電狀態',in:'輸入功率',out:'輸出功率'};
 function startTele(sn){
   if(teleTimer) return;
   $('telebox').classList.remove('hidden');
@@ -252,81 +256,111 @@ function startTele(sn){
     try{
       const d = await api('/api/telemetry?sn='+sn, null, 'GET');
       const rows = Object.entries(d.telemetry)
-        .sort((a,b)=>b[1].ts-a[1].ts).slice(0,10)
-        .map(([t,v]) => `${new Date(v.ts*1000).toLocaleTimeString()}  ${t.replace('Enertek/'+sn+'/','')}  ${v.payload.slice(0,90)}`);
-      $('tele').textContent = rows.length ? rows.join('\n') : '等待數據…（電池通電後纔會講話）';
+        .sort((a,b)=>b[1].ts-a[1].ts).slice(0,12)
+        .map(([t,v])=>{
+          const key = t.split('/').pop();
+          let val = String(v.payload).slice(0,48);
+          try{ const j=JSON.parse(v.payload); if(typeof j==='object') val = Object.values(j).slice(0,4).join(' · '); }catch(e){}
+          const name = FLD[key] || key;
+          return `<tr><td>${name}</td><td class="v">${val}</td><td>${new Date(v.ts*1000).toLocaleTimeString()}</td></tr>`;
+        });
+      $('telebody').innerHTML = rows.join('') || '<tr><td colspan="3" class="small">等待數據——電池通電後開始回報。</td></tr>';
     }catch(e){}
   };
   pull(); teleTimer = setInterval(pull, 5000);
 }
-async function claim(){ busy(1); try{ await api('/api/claim',{sn:$('sn').value}); $('claimout').textContent='綁定成功 ✓'; afterLogin(); }catch(e){ $('claimout').textContent='✗ '+e.message; } finally{ busy(0); } }
+
 let watchTimer = null;
 function watchTerminal(sn, wantMig){
-  // lock everything while the device is mid-migration — one-way door, no double clicks
-  document.querySelectorAll('button').forEach(b=>b.disabled = true);
+  busy(1);
   const t0 = Date.now();
   if(watchTimer) clearInterval(watchTimer);
-  $('msg').textContent = ''; 
   const check = async () => {
-    if(Date.now() - t0 > 300000){ clearInterval(watchTimer); say('逾時：設備似乎沒響應，請供電正常後再試一次', 0); $('actions').querySelectorAll('button').forEach(b=>b.disabled=false); return; }
+    if(Date.now() - t0 > 300000){ clearInterval(watchTimer); busy(0);
+      say(wantMig?'逾時：設備未回應，請確認供電後再試一次':'回滾逾時，請再試一次'); return; }
     try{
       const d = await api('/api/devices', null, 'GET');
       const dv = d.devices.find(x=>x.sn===sn);
       if(dv && ((wantMig && dv.migrated) || (!wantMig && !dv.migrated))){
-        clearInterval(watchTimer);
-        setStep(wantMig ? 5 : 3);
+        clearInterval(watchTimer); busy(0);
+        if(!wantMig && teleTimer){ clearInterval(teleTimer); teleTimer=null; $('telebox').classList.add('hidden'); }
         afterLogin();
-        say(wantMig ? '搬遷完成——電池已入住 ReSpark ♡' : '已回滾回原廠雲', 1);
+        say(wantMig ? '搬移完成，電池已接上 ReSpark。' : '已回到原廠雲端。', 1);
       }
     }catch(e){}
   };
   watchTimer = setInterval(check, 4000);
 }
 async function migrate(sn){
-  busy(1); try{ await api('/api/migrate',{sn}); }catch(e){ log('✗ '+e.message); busy(0); return; }
-  log('指令已排程 — 電池每 60 秒取件，請保持供電，頁面鎖定中…');
+  busy(1); try{ await api('/api/migrate',{sn}); }catch(e){ say(e.message); busy(0); return; }
+  say('指令已排程，設備約 60 秒內取件——處理中請勿重新整理。');
   watchTerminal(sn, true);
 }
 async function rollback(sn){
-  busy(1); try{ await api('/api/rollback',{sn}); }catch(e){ log('✗ '+e.message); busy(0); return; }
-  log('回滾指令已排程，頁面鎖定中…');
+  busy(1); try{ await api('/api/rollback',{sn}); }catch(e){ say(e.message); busy(0); return; }
+  say('回滾指令已排程，處理中…');
   watchTerminal(sn, false);
 }
-async function enterV(){
-  const c=($('vcode').value||'').trim();
-  if(c.length!==8){ say('驗證碼是 8 位數字',0); return; }
-  busy(1); try{ await api('/api/verify',{code:c}); say('驗證成功！',1); afterLogin(); }catch(e){ say('✗ '+e.message); } finally{ busy(0); }
+function buildPin(){
+  const box = $('pin');
+  if(box.children.length) return;
+  for(let i=0;i<8;i++){
+    const el = document.createElement('input');
+    el.inputMode='numeric'; el.maxLength=1; el.autocomplete = i===0 ? 'one-time-code' : 'off';
+    el.addEventListener('input', ()=>{
+      el.value = el.value.replace(/\D/g,'').slice(0,1);
+      if(el.value && i<7) box.children[i+1].focus();
+      const code = pinCode();
+      $('vbtn').disabled = code.length!==8;
+    });
+    el.addEventListener('keydown', e=>{
+      if(e.key==='Backspace' && !el.value && i>0){ box.children[i-1].focus(); box.children[i-1].value=''; $('vbtn').disabled=true; }
+    });
+    el.addEventListener('paste', e=>{
+      e.preventDefault();
+      const t = (e.clipboardData.getData('text')||'').replace(/\D/g,'').slice(0,8);
+      [...t].forEach((ch,j)=>{ if(box.children[j]) box.children[j].value=ch; });
+      box.children[Math.min(t.length,7)].focus();
+      $('vbtn').disabled = pinCode().length!==8;
+    });
+    box.appendChild(el);
+  }
 }
-async function resendV(){ try{ await api('/api/verify-send', null, 'POST'); say('驗證信已重寄 ✓', 1); }catch(e){ say('✗ '+e.message); } }
+function pinCode(){ return [...$('pin').children].map(i=>i.value).join(''); }
+async function enterV(){
+  const c = pinCode();
+  if(c.length!==8){ say('請輸入完整的 8 位驗證碼'); return; }
+  busy(1); try{ await api('/api/verify',{code:c}); afterLogin(); }catch(e){ say(e.message); busy(0); }
+}
+let resendTimer=null;
+async function resendV(){
+  try{ await api('/api/verify-send', null, 'POST'); }catch(e){ say(e.message); return; }
+  say('驗證信已重新發送。', 1);
+  let n=60; const b=$('resendbtn'); b.disabled=true;
+  if(resendTimer) clearInterval(resendTimer);
+  resendTimer = setInterval(()=>{ n--; b.textContent = `重新發送驗證信（${n}s）`;
+    if(n<=0){ clearInterval(resendTimer); b.disabled=false; b.textContent='重新發送驗證信'; } }, 1000);
+}
+
 async function renderSub(){
   $('subbox').classList.remove('hidden');
-  try{
-    const me = await api('/api/me', null, 'GET');
-    const info=$('subinfo'), btns=$('subbtns');
-    document.querySelector('#subbox h2').textContent = '打氣支持';
-    if(me.plan==='paid'){
-      info.innerHTML='你是早期訂閱支持者 <span class="pill live">♡</span> 服務現在全程免費，你的支持會變成續命的電力';
-    }else{
-      info.innerHTML='本服務<strong>全程免費</strong>，服務器與郵件都是擁有者自掏腰包。電池住得開心的話——';
-    }
-    btns.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
-      '<button onclick="donate(5)">☕ AU$5</button>'+
-      '<button onclick="donate(10)">🔋 AU$10</button>'+
-      '<button onclick="donate(20)">⚡ AU$20</button>'+
-      '<input id="damt" type="number" min="1" max="200" placeholder="自訂" style="width:80px">'+
-      '<button class="sec" onclick="donate(+$("damt").value||0)">捐款</button></div>'+
-      '<p class="sub" style="margin-top:8px">一次性捐款，沒有訂閱、無需退訂。7 天內想退款寫信來即可。</p>';
-  }catch(e){}
+  $('subbtns').innerHTML =
+    '<div class="row"><button class="sec" style="margin-top:0" onclick="donate(5)">AUD 5</button>'+
+    '<button class="sec" style="margin-top:0" onclick="donate(10)">AUD 10</button>'+
+    '<button class="sec" style="margin-top:0" onclick="donate(20)">AUD 20</button></div>'+
+    '<div class="row" style="margin-top:8px"><input id="damt" type="number" min="1" max="200" placeholder="自訂金額" style="flex:1">'+
+    '<button class="sec" style="width:auto;margin-top:0" onclick="donate(1*$(\'damt\').value||0)">支持</button></div>'+
+    '<p class="sub" style="margin:10px 0 0">一次性捐款：不自動扣款、無需取消。七日內可申請退回。</p>';
 }
-async function donate(a){ if(!a||a<1){ say('先選個金額嘛',0); return; } busy(1); try{ const d=await api('/api/donate',{amount:a}); location=d.url; }catch(e){ say('✗ '+e.message); busy(0);} }
-async function sub(interval){ busy(1); try{ const d=await api('/api/subscribe',{interval}); location=d.url; }catch(e){ say('✗ '+e.message); busy(0);} }
-async function portal(){ busy(1); try{ const d=await api('/api/portal',null,'POST'); location=d.url; }catch(e){ say('✗ '+e.message); busy(0);} }
-if(tok) afterLogin();
-if(location.search.includes('sub=ok')){
-  say('捐款送達！謝謝你讓電池們有電可用 ♡（數秒內入帳）',1);
-  let n=0; const t=setInterval(async()=>{ n++; try{ const me=await api('/api/me',null,'GET'); if(me.plan==='paid'||n>8){ clearInterval(t); afterLogin(); } }catch(e){} },2000);
+async function donate(a){
+  if(!a || a<1){ say('請選擇金額'); return; }
+  busy(1); try{ const d = await api('/api/donate',{amount:a}); location=d.url; }catch(e){ say(e.message); busy(0); }
 }
-if(location.search.includes('sub=cancel')) say('已回到訂閱頁——隨時再考慮，我不催你 (¬‿¬)',1);
+
+function boxFocus(){ const p=$('pin'); if(p.children.length) p.children[0].focus(); }
+if(tok) afterLogin(); else rail(0);
+if(location.search.includes('sub=ok')) setTimeout(()=>say('捐款已送達，感謝支持。', 1), 300);
+if(location.search.includes('sub=cancel')) setTimeout(()=>say('已返回，捐款隨時歡迎。', 1), 300);
 </script>
 </body>
 </html>
