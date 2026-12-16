@@ -47,6 +47,9 @@ def init() -> None:
             CREATE TABLE IF NOT EXISTS tasks(
               id INTEGER PRIMARY KEY, sn TEXT, script TEXT, status TEXT DEFAULT 'pending',
               created REAL);
+            CREATE TABLE IF NOT EXISTS donations(
+              id INTEGER PRIMARY KEY, user_id INTEGER, aud_cents INTEGER, note TEXT,
+              created REAL, paid INTEGER DEFAULT 0);
             """
         )
         for col in ("plan TEXT DEFAULT 'free'", "stripe_customer_id TEXT", "stripe_sub_id TEXT",
@@ -413,7 +416,7 @@ async def agent_ack(sn: str, token: str, request: Request):
 @app.get("/", response_class=HTMLResponse)
 def index():
     f = Path(__file__).parent / "static" / "index.html"
-    return f.read_text()
+    return HTMLResponse(f.read_text(), headers={"Cache-Control": "no-store"})
 
 
 @app.get("/logo.svg")
@@ -441,7 +444,7 @@ def legal(page: str):
     if page not in {"terms", "privacy", "refund"}:
         raise HTTPException(status_code=404)
     f = Path(__file__).parent / "static" / "legal" / f"{page}.html"
-    return f.read_text()
+    return HTMLResponse(f.read_text(), headers={"Cache-Control": "no-store"})
 
 
 # ---------- subscriptions (Stripe) ----------
@@ -490,7 +493,11 @@ def stripe_api(path: str, **form) -> dict:
 
 
 class Sub(BaseModel):
-    interval: str  # monthly | yearly
+    interval: str  # legacy subscription (kept for existing subs)
+
+class Donate(BaseModel):
+    amount: int    # whole AUD dollars, 1..200
+    note: str = ""
 
 
 @app.get("/api/me")
@@ -520,6 +527,31 @@ def subscribe(request: Request, body: Sub):
     return {"url": sess["url"]}
 
 
+@app.post("/api/donate")
+def donate(body: Donate, request: Request):
+    u = require_user(request)
+    amt = max(1, min(200, int(body.amount)))
+    cust = u["stripe_customer_id"]
+    if not cust:
+        cust = stripe_api("/v1/customers", email=u["email"],
+                          **{"metadata[user_id]": str(u["id"])})["id"]
+        with db() as c:
+            c.execute("UPDATE users SET stripe_customer_id=? WHERE id=?", (cust, u["id"]))
+    sess = stripe_api(
+        "/v1/checkout/sessions", mode="payment",
+        client_reference_id=str(u["id"]), customer=cust,
+        **{"line_items[0][price_data][currency]": "aud",
+           "line_items[0][price_data][unit_amount]": str(amt * 100),
+           "line_items[0][price_data][product_data][name]": "ReSpark 支持捐款 Donation",
+           "line_items[0][price_data][product_data][description]": "感謝你讓這個小專案繼續供電 ♡",
+           "line_items[0][quantity]": "1",
+           "success_url": SITE + "/?sub=ok", "cancel_url": SITE + "/?sub=cancel"})
+    with db() as c:
+        c.execute("INSERT INTO donations(user_id, aud_cents, note, created) VALUES(?,?,?,?)",
+                  (u["id"], amt * 100, body.note[:80], time.time()))
+    return {"url": sess["url"]}
+
+
 @app.post("/api/portal")
 def portal(request: Request):
     u = require_user(request)
@@ -542,8 +574,15 @@ async def stripe_webhook(request: Request):
     obj = ev.get("data", {}).get("object", {})
     with db() as c:
         if ev["type"] == "checkout.session.completed" and obj.get("client_reference_id"):
-            c.execute("UPDATE users SET plan='paid', stripe_sub_id=? WHERE id=?",
-                      (obj.get("subscription") or "", int(obj["client_reference_id"])))
+            uid = int(obj["client_reference_id"])
+            if obj.get("mode") == "payment":
+                cur = c.execute("SELECT id FROM donations WHERE user_id=? AND paid=0 ORDER BY id DESC LIMIT 1",
+                                (uid,)).fetchone()
+                if cur:
+                    c.execute("UPDATE donations SET paid=1 WHERE id=?", (cur["id"],))
+            else:
+                c.execute("UPDATE users SET plan='paid', stripe_sub_id=? WHERE id=?",
+                          (obj.get("subscription") or "", uid))
         elif ev["type"] in ("customer.subscription.updated", "customer.subscription.deleted"):
             plan = "paid" if obj.get("status") in ("active", "trialing", "past_due") else "free"
             cid = obj.get("customer")

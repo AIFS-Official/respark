@@ -121,7 +121,7 @@ footer .flogo{height:14px;vertical-align:-3px;margin-right:5px}
   <div id="regbox">
     <h2>開始使用</h2>
     <p class="sub">免費帳號即可查看設備狀態；訂閱版解鎖遠端功能調整。</p>
-    <p class="sub" style="margin-top:-6px">訂閱方案 <strong style="color:var(--g2)">AU$3／月</strong> 或 <strong style="color:var(--g2)">AU$30／年</strong>（等於兩個月免費）· 含稅 · 隨時一鍵取消，不另收費</p>
+    <p class="sub" style="margin-top:-6px"><strong style="color:var(--g2)">全程免費</strong>——興趣專案，不收訂閱費；喜歡的話主頁有打氣捐款。</p>
     <label>Email</label>
     <input id="email" type="email" placeholder="you@example.com" autocomplete="email">
     <p class="sub" style="margin-top:4px">註冊後會寄一封驗證信到你的信箱，點選連結即可啟用帳號。</p>
@@ -161,6 +161,11 @@ footer .flogo{height:14px;vertical-align:-3px;margin-right:5px}
   <h2>最後一步：驗證你的信箱</h2>
   <p class="sub">驗證信已經寄到 <strong id="vmail"></strong>，點信裡的「驗證我的信箱」按鈕後，回到這裡就會自動放行。</p>
   <p class="sub" style="margin-top:-4px">沒收到？檢查垃圾郵件夾，或 <a href="#" onclick="resendV();return false">重新發送</a>。</p>
+  <label style="margin-top:10px">也可以手動輸入信裡的 8 位驗證碼</label>
+  <div style="display:flex;gap:8px;align-items:center">
+    <input id="vcode" inputmode="numeric" maxlength="8" placeholder="00000000" style="flex:1">
+    <button onclick="enterV()">送出</button>
+  </div>
 </div>
 
 <div class="card hidden" id="subbox">
@@ -208,8 +213,12 @@ async function afterLogin(){
       $('vmail').textContent = me.email;
       setStep(1);
       try{ await api('/api/verify-send', null, 'POST'); }catch(e){}
+      if(!window._vpoll){ window._vpoll = setInterval(async()=>{
+        try{ const m2 = await api('/api/me', null, 'GET'); if(m2.verified){ clearInterval(window._vpoll); window._vpoll=null; afterLogin(); } }catch(e){}
+      }, 3000); }
       return;
     }
+    if(window._vpoll){ clearInterval(window._vpoll); window._vpoll=null; }
     $('vbox').classList.add('hidden');
     $('claimbox').classList.remove('hidden'); $('devbox').classList.remove('hidden');
     setStep(2);
@@ -226,7 +235,7 @@ async function afterLogin(){
         $('actions').innerHTML += `<button id="migbtn" onclick="migrate('${dv.sn}')">一鍵搬進 ReSpark</button>`;
       else{
         $('actions').innerHTML += `<button class="sec" id="rbbtn" onclick="rollback('${dv.sn}')">回滾至原廠雲</button>`;
-        $('actions').innerHTML += `<p class="sub" style="margin-top:8px">🔒 免費版的數據與設定為唯讀；訂閱解鎖遠端調整。</p>`;
+        $('actions').innerHTML += `<p class="sub" style="margin-top:8px">數據與設定為唯讀顯示；遠端調整功能開發中，一樣免費。</p>`;
       }
       if(!dv.migrated) allMig = false;
       if(dv.migrated) startTele(dv.sn);
@@ -283,26 +292,38 @@ async function rollback(sn){
   log('回滾指令已排程，頁面鎖定中…');
   watchTerminal(sn, false);
 }
+async function enterV(){
+  const c=($('vcode').value||'').trim();
+  if(c.length!==8){ say('驗證碼是 8 位數字',0); return; }
+  busy(1); try{ await api('/api/verify',{code:c}); say('驗證成功！',1); afterLogin(); }catch(e){ say('✗ '+e.message); } finally{ busy(0); }
+}
 async function resendV(){ try{ await api('/api/verify-send', null, 'POST'); say('驗證信已重寄 ✓', 1); }catch(e){ say('✗ '+e.message); } }
 async function renderSub(){
   $('subbox').classList.remove('hidden');
   try{
     const me = await api('/api/me', null, 'GET');
     const info=$('subinfo'), btns=$('subbtns');
+    document.querySelector('#subbox h2').textContent = '打氣支持';
     if(me.plan==='paid'){
-      info.innerHTML='當前方案：<span class="pill live">訂閱版 ♡</span> 遠端功能已解鎖，感謝支持';
-      btns.innerHTML='<button class="sec" onclick="portal()">管理訂閱（換卡／取消）</button>';
+      info.innerHTML='你是早期訂閱支持者 <span class="pill live">♡</span> 服務現在全程免費，你的支持會變成續命的電力';
     }else{
-      info.innerHTML='當前方案：<span class="pill idle">免費版</span> 訂閱解鎖遠端調整與自動化';
-      btns.innerHTML='<button onclick="sub(\'monthly\')">訂閱 AU$3／月</button> <button class="sec" onclick="sub(\'yearly\')">AU$30／年（省兩個月）</button>';
+      info.innerHTML='本服務<strong>全程免費</strong>，服務器與郵件都是擁有者自掏腰包。電池住得開心的話——';
     }
+    btns.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
+      '<button onclick="donate(5)">☕ AU$5</button>'+
+      '<button onclick="donate(10)">🔋 AU$10</button>'+
+      '<button onclick="donate(20)">⚡ AU$20</button>'+
+      '<input id="damt" type="number" min="1" max="200" placeholder="自訂" style="width:80px">'+
+      '<button class="sec" onclick="donate(+$("damt").value||0)">捐款</button></div>'+
+      '<p class="sub" style="margin-top:8px">一次性捐款，沒有訂閱、無需退訂。7 天內想退款寫信來即可。</p>';
   }catch(e){}
 }
+async function donate(a){ if(!a||a<1){ say('先選個金額嘛',0); return; } busy(1); try{ const d=await api('/api/donate',{amount:a}); location=d.url; }catch(e){ say('✗ '+e.message); busy(0);} }
 async function sub(interval){ busy(1); try{ const d=await api('/api/subscribe',{interval}); location=d.url; }catch(e){ say('✗ '+e.message); busy(0);} }
 async function portal(){ busy(1); try{ const d=await api('/api/portal',null,'POST'); location=d.url; }catch(e){ say('✗ '+e.message); busy(0);} }
 if(tok) afterLogin();
 if(location.search.includes('sub=ok')){
-  say('付款成功！方案同步中，幾秒後自動刷新…',1);
+  say('捐款送達！謝謝你讓電池們有電可用 ♡（數秒內入帳）',1);
   let n=0; const t=setInterval(async()=>{ n++; try{ const me=await api('/api/me',null,'GET'); if(me.plan==='paid'||n>8){ clearInterval(t); afterLogin(); } }catch(e){} },2000);
 }
 if(location.search.includes('sub=cancel')) say('已回到訂閱頁——隨時再考慮，我不催你 (¬‿¬)',1);
