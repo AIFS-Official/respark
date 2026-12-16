@@ -17,6 +17,7 @@
 - Altare domain item：`mqtt.respark.cloud` → allocationId 107845（POST API 帶 `allocationId` 欄位；kind 只有 https 可用，"tcp" 會被歸一化成 https）
 - **驗證卡死病因（12-16）**：domain item 走 Cloudflare for SaaS——`status: verifying` 时**必查 GET domains 的 `verification` 欄位**：要求 TXT `_cf-custom-hostname.mqtt.respark.cloud = <item id>`（值在 API 回傳裡，直接 CF API 建）。缺 TXT＝永遠 verifying＝edge 不开 DNAT。補 TXT 後等 CF 驗證週期（10-60min）
 - CF DNS：`mqtt.respark.cloud` CNAME→edge.go.altare.global（DNS-only）；raw TCP 端點＝節點 IP 172.241.7.103:26796（active 後開）；A 記錄直連版本被驗證需求否決（verification 堅持 CNAME）
+- **12-16 定案（作廢上面 CF 路線）**：`mqtt.respark.cloud` 自訂域名 verifying 死挂 → 改**節點直連 `sg-sgp07.altare.global:26796`**（edge 純 DNAT→容器 26796 mosquitto，device 帳密照用）。教訓：Altare 沙箱 **Primary=SSH 入口不是放行開關**（誤設 26796 為 Primary 會令沙箱 sshd 搶佔该 port）；raw port 放行只需任一 domain item active（用免費 `<label>.go.altare.global` custom:false instant active 即可，純裝飾）。E2E 驗證：pub@公網→sub@broker PASS。註：沙箱重啟後 bootstrap 不自啟，本機 crontab 外部看守每 5 分鐘拉起
 
 ## 裝置遷移憑證（出厂共用帳號映射）
 - `testen/0401910433`（出廠帳號，全部未遷移電池共用）→ 已加入 respark.passwd + ACL 限定 `Enertek/2009XXXXXX/#`

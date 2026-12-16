@@ -1,7 +1,7 @@
 # ReSpark 擁有者測試手冊（v0.5）
 
 ## 前置（維護 agent 完成後才開測）
-- [ ] 26796 公網 port active（mqtt.respark.cloud 憑證签发）
+- [x] 26796 公網 pipe 通（定案：直連 `sg-sgp07.altare.global:26796`，E2E PUB/SUB 驗證 PASS 12-16）
 - [ ] 維護 agent 公網端到端自測通過（裝置 pub → broker → hub）
 
 ## 擁有者測試流程（真實用戶視角）
