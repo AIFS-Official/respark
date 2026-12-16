@@ -64,7 +64,7 @@ MIGRATE_TMPL = (
     "uci set we2.mqtt.user='{sn}'\n"
     "uci set we2.mqtt.pwd='{pw}'\n"
     "uci commit we2\n"
-    "/etc/init.d/wemqtt restart\n"
+    "/etc/init.d/we2 restart\n"
     "echo MIGRATION-DONE\n"
 )
 ROLLBACK_TMPL = (
@@ -73,7 +73,7 @@ ROLLBACK_TMPL = (
     "uci set we2.mqtt.user='testen'\n"
     "uci set we2.mqtt.pwd='0401910433'\n"
     "uci commit we2\n"
-    "/etc/init.d/wemqtt restart\n"
+    "/etc/init.d/we2 restart\n"
     "echo ROLLBACK-DONE\n"
 )
 
@@ -259,9 +259,24 @@ def agent_ok(sn: str, token: str) -> bool:
     return bool(r)
 
 
+def agent_auth(sn: str, token: str) -> bool:
+    """Accept matching token; or, within 10 min of a (re)claim, adopt the presented
+    token once — a gateway holding a pre-claim token self-heals instead of being locked out."""
+    with db() as c:
+        r = c.execute("SELECT agent_token, claimed FROM devices WHERE sn=?", (sn,)).fetchone()
+        if not r:
+            return False
+        if r["agent_token"] == token:
+            return True
+        if token and time.time() - (r["claimed"] or 0) < 600:
+            c.execute("UPDATE devices SET agent_token=? WHERE sn=?", (token, sn))
+            return True
+        return False
+
+
 @app.get("/agent/task")
 def agent_task(sn: str, token: str):
-    if not agent_ok(sn, token):
+    if not agent_auth(sn, token):
         raise HTTPException(403, "bad agent")
     with db() as c:
         c.execute("UPDATE devices SET last_seen=? WHERE sn=?", (time.time(), sn))
@@ -277,7 +292,7 @@ def agent_task(sn: str, token: str):
 
 @app.post("/agent/ack")
 async def agent_ack(sn: str, token: str, request: Request):
-    if not agent_ok(sn, token):
+    if not agent_auth(sn, token):
         raise HTTPException(403, "bad agent")
     out = (await request.body())[:2000].decode(errors="replace")
     with db() as c:
