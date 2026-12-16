@@ -148,6 +148,12 @@ footer .flogo{height:14px;vertical-align:-3px;margin-right:5px}
   <pre id="tele">等待數據…（電池通電後纔會講話）</pre>
 </div>
 
+<div class="card hidden" id="subbox">
+  <h2>訂閱</h2>
+  <div class="sub" id="subinfo" style="margin:0 0 12px">—</div>
+  <div id="subbtns"></div>
+</div>
+
 <div id="log"></div>
 
 <footer>
@@ -183,6 +189,7 @@ async function afterLogin(){
     $('regbox').classList.add('hidden'); $('mebox').classList.remove('hidden');
     $('claimbox').classList.remove('hidden'); $('devbox').classList.remove('hidden');
     setStep(1);
+    renderSub();
     const d = await api('/api/devices',null,'GET');
     $('devlist').innerHTML = d.devices.length ? '' : '<div class="small">還沒有綁定設備——先完成下面的綁定。</div>';
     $('actions').innerHTML = '';
@@ -220,7 +227,28 @@ function startTele(sn){
 async function claim(){ busy(1); try{ await api('/api/claim',{sn:$('sn').value}); $('claimout').textContent='綁定成功 ✓'; afterLogin(); }catch(e){ $('claimout').textContent='✗ '+e.message; } finally{ busy(0); } }
 async function migrate(sn){ try{ await api('/api/migrate',{sn}); log('指令已排程 — 電池每 60 秒取件，請保持供電'); setTimeout(afterLogin, 15000); }catch(e){ log('✗ '+e.message); } }
 async function rollback(sn){ try{ await api('/api/rollback',{sn}); log('回滾指令已排程'); setTimeout(afterLogin, 15000); }catch(e){ log('✗ '+e.message); } }
+async function renderSub(){
+  $('subbox').classList.remove('hidden');
+  try{
+    const me = await api('/api/me', null, 'GET');
+    const info=$('subinfo'), btns=$('subbtns');
+    if(me.plan==='paid'){
+      info.innerHTML='當前方案：<span class="pill live">訂閱版 ♡</span> 遠端功能已解鎖，感謝支持';
+      btns.innerHTML='<button class="sec" onclick="portal()">管理訂閱（換卡／取消）</button>';
+    }else{
+      info.innerHTML='當前方案：<span class="pill idle">免費版</span> 訂閱解鎖遠端調整與自動化';
+      btns.innerHTML='<button onclick="sub(\'monthly\')">訂閱 AU$3／月</button> <button class="sec" onclick="sub(\'yearly\')">AU$30／年（省兩個月）</button>';
+    }
+  }catch(e){}
+}
+async function sub(interval){ busy(1); try{ const d=await api('/api/subscribe',{interval}); location=d.url; }catch(e){ say('✗ '+e.message); busy(0);} }
+async function portal(){ busy(1); try{ const d=await api('/api/portal',null,'POST'); location=d.url; }catch(e){ say('✗ '+e.message); busy(0);} }
 if(tok) afterLogin();
+if(location.search.includes('sub=ok')){
+  say('付款成功！方案同步中，幾秒後自動刷新…',1);
+  let n=0; const t=setInterval(async()=>{ n++; try{ const me=await api('/api/me',null,'GET'); if(me.plan==='paid'||n>8){ clearInterval(t); afterLogin(); } }catch(e){} },2000);
+}
+if(location.search.includes('sub=cancel')) say('已回到訂閱頁——隨時再考慮，我不催你 (¬‿¬)',1);
 </script>
 </body>
 </html>

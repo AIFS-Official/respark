@@ -6,6 +6,7 @@ Plain-text agent protocol (busybox-friendly, no JSON escaping):
 """
 import hashlib
 import json
+import os
 import re
 import secrets
 import sqlite3
@@ -48,6 +49,11 @@ def init() -> None:
               created REAL);
             """
         )
+        for col in ("plan TEXT DEFAULT 'free'", "stripe_customer_id TEXT", "stripe_sub_id TEXT"):
+            try:
+                c.execute(f"ALTER TABLE users ADD COLUMN {col}")
+            except sqlite3.OperationalError:
+                pass  # column already present
 
 
 init()
@@ -316,3 +322,111 @@ def legal(page: str):
         raise HTTPException(status_code=404)
     f = Path(__file__).parent / "static" / "legal" / f"{page}.html"
     return f.read_text()
+
+
+# ---------- subscriptions (Stripe) ----------
+import hmac
+import urllib.error
+import urllib.parse
+import urllib.request
+
+
+def _env(name: str, default: str = "") -> str:
+    v = os.environ.get(name)
+    if v:
+        return v
+    try:  # .env next to app (uvicorn may start without shell export)
+        for line in (Path(__file__).parent / ".env").read_text().splitlines():
+            k, _, val = line.partition("=")
+            if k.strip() == name:
+                return val.strip()
+    except Exception:
+        pass
+    return default
+
+
+STRIPE_SECRET = _env("STRIPE_SECRET_KEY")
+STRIPE_WH = _env("STRIPE_WEBHOOK_SECRET")
+PRICE_M = _env("STRIPE_PRICE_MONTHLY")
+PRICE_Y = _env("STRIPE_PRICE_YEARLY")
+SITE = "https://respark.cloud"
+
+
+def stripe_api(path: str, **form) -> dict:
+    data = urllib.parse.urlencode(form).encode()
+    req = urllib.request.Request(
+        "https://api.stripe.com" + path, data=data,
+        headers={"Authorization": "Bearer " + STRIPE_SECRET,
+                 "Content-Type": "application/x-www-form-urlencoded"})
+    try:
+        return json.loads(urllib.request.urlopen(req, timeout=25).read())
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode()[:300]
+        try:
+            detail = json.loads(detail)["error"]["message"]
+        except Exception:
+            pass
+        raise HTTPException(502, f"stripe: {detail}")
+
+
+class Sub(BaseModel):
+    interval: str  # monthly | yearly
+
+
+@app.get("/api/me")
+def me(request: Request):
+    u = require_user(request)
+    return {"email": u["email"], "plan": u["plan"] or "free"}
+
+
+@app.post("/api/subscribe")
+def subscribe(request: Request, body: Sub):
+    u = require_user(request)
+    price = PRICE_Y if body.interval == "yearly" else PRICE_M
+    if not price or not STRIPE_SECRET:
+        raise HTTPException(503, "subscriptions not configured yet")
+    cust = u["stripe_customer_id"]
+    if not cust:
+        cust = stripe_api("/v1/customers", email=u["email"],
+                          **{"metadata[user_id]": str(u["id"])})["id"]
+        with db() as c:
+            c.execute("UPDATE users SET stripe_customer_id=? WHERE id=?", (cust, u["id"]))
+    sess = stripe_api(
+        "/v1/checkout/sessions", mode="subscription",
+        client_reference_id=str(u["id"]), customer=cust,
+        **{"line_items[0][price]": price, "line_items[0][quantity]": "1",
+           "success_url": SITE + "/?sub=ok", "cancel_url": SITE + "/?sub=cancel",
+           "allow_promotion_codes": "false", "subscription_data[trial_period_days]": "7"})
+    return {"url": sess["url"]}
+
+
+@app.post("/api/portal")
+def portal(request: Request):
+    u = require_user(request)
+    if not u["stripe_customer_id"]:
+        raise HTTPException(400, "你還沒有訂閱，無法開啟管理頁")
+    s = stripe_api("/v1/billing_portal/sessions",
+                   customer=u["stripe_customer_id"], return_url=SITE + "/")
+    return {"url": s["url"]}
+
+
+@app.post("/api/stripe/webhook")
+async def stripe_webhook(request: Request):
+    body = await request.body()
+    parts = dict(kv.split("=", 1) for kv in request.headers.get("stripe-signature", "").split(",") if "=" in kv)
+    ts, s1 = parts.get("t", ""), parts.get("v1", "")
+    mac = hmac.new(STRIPE_WH.encode(), f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(mac, s1):
+        raise HTTPException(400, "bad signature")
+    ev = json.loads(body)
+    obj = ev.get("data", {}).get("object", {})
+    with db() as c:
+        if ev["type"] == "checkout.session.completed" and obj.get("client_reference_id"):
+            c.execute("UPDATE users SET plan='paid', stripe_sub_id=? WHERE id=?",
+                      (obj.get("subscription") or "", int(obj["client_reference_id"])))
+        elif ev["type"] in ("customer.subscription.updated", "customer.subscription.deleted"):
+            plan = "paid" if obj.get("status") in ("active", "trialing", "past_due") else "free"
+            cid = obj.get("customer")
+            if isinstance(cid, str):
+                c.execute("UPDATE users SET plan=? WHERE stripe_customer_id=?", (plan, cid))
+    return {"ok": True}
