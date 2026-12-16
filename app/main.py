@@ -302,3 +302,9 @@ async def agent_ack(sn: str, token: str, request: Request):
 def index():
     f = Path(__file__).parent / "static" / "index.html"
     return f.read_text()
+
+
+@app.get("/logo.svg")
+def logo():
+    f = Path(__file__).parent / "static" / "logo.svg"
+    return FileResponse(f, media_type="image/svg+xml")
