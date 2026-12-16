@@ -308,3 +308,11 @@ def index():
 def logo():
     f = Path(__file__).parent / "static" / "logo.svg"
     return FileResponse(f, media_type="image/svg+xml")
+
+
+@app.get("/legal/{page}", response_class=HTMLResponse)
+def legal(page: str):
+    if page not in {"terms", "privacy", "refund"}:
+        raise HTTPException(status_code=404)
+    f = Path(__file__).parent / "static" / "legal" / f"{page}.html"
+    return f.read_text()
