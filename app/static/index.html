@@ -110,9 +110,11 @@ footer .flogo{height:14px;vertical-align:-3px;margin-right:5px}
 <div class="tagline">原廠雲退場了，你的電池沒有。<br>註冊、綁定、一鍵搬遷——讓 Homepower 電池繼續為你工作。</div>
 
 <div class="steps" id="steps">
-  <div class="step" id="st1"><span class="dot">1</span>建立帳號</div>
-  <div class="step" id="st2"><span class="dot">2</span>綁定電池</div>
-  <div class="step" id="st3"><span class="dot">3</span>一鍵搬遷</div>
+  <div class="step" id="st1"><span class="dot">1</span>註冊</div>
+  <div class="step" id="st2"><span class="dot">2</span>驗證信箱</div>
+  <div class="step" id="st3"><span class="dot">3</span>綁定電池</div>
+  <div class="step" id="st4"><span class="dot">4</span>一鍵搬遷</div>
+  <div class="step" id="st5"><span class="dot">5</span>完成入住</div>
 </div>
 
 <div class="card" id="auth">
@@ -122,6 +124,7 @@ footer .flogo{height:14px;vertical-align:-3px;margin-right:5px}
     <p class="sub" style="margin-top:-6px">訂閱方案 <strong style="color:var(--g2)">AU$3／月</strong> 或 <strong style="color:var(--g2)">AU$30／年</strong>（等於兩個月免費）· 含稅 · 隨時一鍵取消，不另收費</p>
     <label>Email</label>
     <input id="email" type="email" placeholder="you@example.com" autocomplete="email">
+    <p class="sub" style="margin-top:4px">註冊後會寄一封驗證信到你的信箱，點選連結即可啟用帳號。</p>
     <label>密碼</label>
     <input id="pw" type="password" placeholder="至少 8 碼" autocomplete="current-password">
     <button onclick="reg()">註冊新帳號</button>
@@ -152,6 +155,12 @@ footer .flogo{height:14px;vertical-align:-3px;margin-right:5px}
   <h2>實時狀態</h2>
   <div class="livebar"><span class="pulse"></span>即時接收中（每 5 秒更新）</div>
   <pre id="tele">等待數據…（電池通電後纔會講話）</pre>
+</div>
+
+<div class="card hidden" id="vbox">
+  <h2>最後一步：驗證你的信箱</h2>
+  <p class="sub">驗證信已經寄到 <strong id="vmail"></strong>，點信裡的「驗證我的信箱」按鈕後，回到這裡就會自動放行。</p>
+  <p class="sub" style="margin-top:-4px">沒收到？檢查垃圾郵件夾，或 <a href="#" onclick="resendV();return false">重新發送</a>。</p>
 </div>
 
 <div class="card hidden" id="subbox">
@@ -187,14 +196,23 @@ async function api(path, body, method){
   if(!r.ok) throw new Error(d.detail ? (typeof d.detail==='string'?d.detail:JSON.stringify(d.detail)) : r.status);
   return d;
 }
-async function reg(){ busy(1); try{ await api('/api/register',{email:$('email').value,password:$('pw').value}); say('註冊成功，請按「既有帳號登入」',1); }catch(e){ say('✗ '+e.message); } finally{ busy(0); } }
+async function reg(){ busy(1); try{ await api('/api/register',{email:$('email').value,password:$('pw').value}); await api('/api/login',{email:$('email').value,password:$('pw').value}).then(d=>{tok=d.token;localStorage.setItem('respark_tok',tok);}); say('帳號建好了！驗證信已寄出，收信點鈕即完成',1); afterLogin(); }catch(e){ say('✗ '+e.message); } finally{ busy(0); } }
 async function login(){ busy(1); try{ const d=await api('/api/login',{email:$('email').value,password:$('pw').value}); tok=d.token; localStorage.setItem('respark_tok',tok); say(''); afterLogin(); }catch(e){ say('✗ '+e.message); } finally{ busy(0); } }
 function logout(){ tok=''; localStorage.removeItem('respark_tok'); location.reload(); }
 async function afterLogin(){
   try{
+    const me = await api('/api/me', null, 'GET');
     $('regbox').classList.add('hidden'); $('mebox').classList.remove('hidden');
+    if(!me.verified){
+      $('vbox').classList.remove('hidden');
+      $('vmail').textContent = me.email;
+      setStep(1);
+      try{ await api('/api/verify-send', null, 'POST'); }catch(e){}
+      return;
+    }
+    $('vbox').classList.add('hidden');
     $('claimbox').classList.remove('hidden'); $('devbox').classList.remove('hidden');
-    setStep(1);
+    setStep(2);
     renderSub();
     const d = await api('/api/devices',null,'GET');
     $('devlist').innerHTML = d.devices.length ? '' : '<div class="small">還沒有綁定設備——先完成下面的綁定。</div>';
@@ -205,14 +223,16 @@ async function afterLogin(){
       const pill = dv.migrated ? '<span class="pill live">已入住 ReSpark</span>' : '<span class="pill idle">原廠雲</span>';
       $('devlist').innerHTML += `<div class="dev"><span class="sn">${dv.sn}</span> ${pill}<div class="meta">最後心跳：${seen}</div></div>`;
       if(!dv.migrated)
-        $('actions').innerHTML += `<button onclick="migrate('${dv.sn}')">一鍵搬進 ReSpark</button>`;
-      else
-        $('actions').innerHTML += `<button class="sec" onclick="rollback('${dv.sn}')">回滾至原廠雲</button>`;
+        $('actions').innerHTML += `<button id="migbtn" onclick="migrate('${dv.sn}')">一鍵搬進 ReSpark</button>`;
+      else{
+        $('actions').innerHTML += `<button class="sec" id="rbbtn" onclick="rollback('${dv.sn}')">回滾至原廠雲</button>`;
+        $('actions').innerHTML += `<p class="sub" style="margin-top:8px">🔒 免費版的數據與設定為唯讀；訂閱解鎖遠端調整。</p>`;
+      }
       if(!dv.migrated) allMig = false;
       if(dv.migrated) startTele(dv.sn);
     }
-    if(claimed) setStep(2);
-    if(allMig) setStep(3);
+    if(claimed) setStep(3);
+    if(allMig) setStep(5);
   }catch(e){ say('session 已失效，請重新登入'); }
 }
 let teleTimer = null;
@@ -231,8 +251,39 @@ function startTele(sn){
   pull(); teleTimer = setInterval(pull, 5000);
 }
 async function claim(){ busy(1); try{ await api('/api/claim',{sn:$('sn').value}); $('claimout').textContent='綁定成功 ✓'; afterLogin(); }catch(e){ $('claimout').textContent='✗ '+e.message; } finally{ busy(0); } }
-async function migrate(sn){ try{ await api('/api/migrate',{sn}); log('指令已排程 — 電池每 60 秒取件，請保持供電'); setTimeout(afterLogin, 15000); }catch(e){ log('✗ '+e.message); } }
-async function rollback(sn){ try{ await api('/api/rollback',{sn}); log('回滾指令已排程'); setTimeout(afterLogin, 15000); }catch(e){ log('✗ '+e.message); } }
+let watchTimer = null;
+function watchTerminal(sn, wantMig){
+  // lock everything while the device is mid-migration — one-way door, no double clicks
+  document.querySelectorAll('button').forEach(b=>b.disabled = true);
+  const t0 = Date.now();
+  if(watchTimer) clearInterval(watchTimer);
+  $('msg').textContent = ''; 
+  const check = async () => {
+    if(Date.now() - t0 > 300000){ clearInterval(watchTimer); say('逾時：設備似乎沒響應，請供電正常後再試一次', 0); $('actions').querySelectorAll('button').forEach(b=>b.disabled=false); return; }
+    try{
+      const d = await api('/api/devices', null, 'GET');
+      const dv = d.devices.find(x=>x.sn===sn);
+      if(dv && ((wantMig && dv.migrated) || (!wantMig && !dv.migrated))){
+        clearInterval(watchTimer);
+        setStep(wantMig ? 5 : 3);
+        afterLogin();
+        say(wantMig ? '搬遷完成——電池已入住 ReSpark ♡' : '已回滾回原廠雲', 1);
+      }
+    }catch(e){}
+  };
+  watchTimer = setInterval(check, 4000);
+}
+async function migrate(sn){
+  busy(1); try{ await api('/api/migrate',{sn}); }catch(e){ log('✗ '+e.message); busy(0); return; }
+  log('指令已排程 — 電池每 60 秒取件，請保持供電，頁面鎖定中…');
+  watchTerminal(sn, true);
+}
+async function rollback(sn){
+  busy(1); try{ await api('/api/rollback',{sn}); }catch(e){ log('✗ '+e.message); busy(0); return; }
+  log('回滾指令已排程，頁面鎖定中…');
+  watchTerminal(sn, false);
+}
+async function resendV(){ try{ await api('/api/verify-send', null, 'POST'); say('驗證信已重寄 ✓', 1); }catch(e){ say('✗ '+e.message); } }
 async function renderSub(){
   $('subbox').classList.remove('hidden');
   try{

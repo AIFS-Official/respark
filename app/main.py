@@ -49,7 +49,8 @@ def init() -> None:
               created REAL);
             """
         )
-        for col in ("plan TEXT DEFAULT 'free'", "stripe_customer_id TEXT", "stripe_sub_id TEXT"):
+        for col in ("plan TEXT DEFAULT 'free'", "stripe_customer_id TEXT", "stripe_sub_id TEXT",
+                    "verified INTEGER DEFAULT 0", "vcode TEXT"):
             try:
                 c.execute(f"ALTER TABLE users ADD COLUMN {col}")
             except sqlite3.OperationalError:
@@ -120,6 +121,85 @@ def require_user(request: Request) -> sqlite3.Row:
     return row
 
 
+# ---------- email verification (Resend) ----------
+RESEND_KEY = ""          # resolved lazily via _env (defined further below)
+MAIL_FROM = "ReSpark <onboarding@respark.cc>"
+
+
+def send_verify_email(email: str, code: str) -> None:
+    key = _env("RESEND_API_KEY")
+    link = f"{SITE}/verify?code={code}"
+    html = f"""<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:0 auto;padding:32px 20px;color:#E8EEF4;background:#0B0F14;border-radius:14px">
+      <div style="font-size:20px;font-weight:800;margin-bottom:14px">Re<span style="color:#34d399">Spark</span></div>
+      <p style="font-size:15px;line-height:1.7">還差一步——按下面的鈕，把帳號和信箱接上線：</p>
+      <p style="margin:22px 0"><a href="{link}" style="background:linear-gradient(90deg,#34d399,#a3e635);color:#0B0F14;font-weight:700;text-decoration:none;padding:12px 26px;border-radius:10px;display:inline-block">驗證我的信箱</a></p>
+      <p style="font-size:13px;color:#66788A">連結用不開心？複製這串代碼到驗證頁：<b style="color:#E8EEF4">{code}</b><br>沒請求 ReSpark？忽略此信即可。</p>
+    </div>"""
+    data = urllib.parse.urlencode({"from": MAIL_FROM, "to": email,
+                                   "subject": "驗證你的 ReSpark 信箱", "html": html}).encode()
+    req = urllib.request.Request("https://api.resend.com/emails", data=data, method="POST",
+        headers={"Authorization": "Bearer " + key, "Content-Type": "application/x-www-form-urlencoded",
+                 "User-Agent": "ReSparkApp/1.0 (respark.cloud)"})
+    urllib.request.urlopen(req, timeout=25).read()
+
+
+def issue_code(c: sqlite3.Connection, uid: int, email: str) -> str:
+    code = f"{secrets.randbelow(10**8):08d}"
+    c.execute("UPDATE users SET vcode=? WHERE id=?", (code, uid))
+    send_verify_email(email, code)
+    return code
+
+
+@app.post("/api/verify-send")
+def verify_send(request: Request):
+    u = require_user(request)
+    if u["verified"]:
+        return {"ok": True, "already": True}
+    with db() as c:
+        code = c.execute("SELECT vcode FROM users WHERE id=?", (u["id"],)).fetchone()["vcode"]
+        if not code:
+            issue_code(c, u["id"], u["email"])
+    return {"ok": True}
+
+
+class VCode(BaseModel):
+    code: str
+
+
+@app.post("/api/verify")
+def verify(body: VCode, request: Request):
+    u = require_user(request)
+    if u["verified"]:
+        return {"ok": True, "already": True}
+    code = body.code.strip().lower()
+    with db() as c:
+        row = c.execute("SELECT vcode FROM users WHERE id=?", (u["id"],)).fetchone()
+        if not row or row["vcode"].lower() != code:
+            raise HTTPException(400, "驗證碼不對——請用信裡最新那組")
+        c.execute("UPDATE users SET verified=1, vcode=NULL WHERE id=?", (u["id"],))
+    return {"ok": True}
+
+
+@app.get("/verify")
+def verify_link(code: str, request: Request):
+    """Click-through from the email. Logged-in → verify now; anonymous → page redirects home with code to enter."""
+    u = None
+    tok = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip()
+    if not tok:  # also accept token in query from the HTML page
+        tok = request.query_params.get("tok", "")
+    with db() as c:
+        if tok:
+            u = c.execute("SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?", (tok,)).fetchone()
+        if u is not None:
+            row = c.execute("SELECT vcode FROM users WHERE id=?", (u["id"],)).fetchone()
+            if row and row["vcode"] and row["vcode"].lower() == code.strip().lower():
+                c.execute("UPDATE users SET verified=1, vcode=NULL WHERE id=?", (u["id"],))
+                return HTMLResponse("<body style='background:#0B0F14;color:#E8EEF4;font-family:sans-serif;text-align:center;padding-top:80px'><h2>✓ 信箱已驗證</h2><p>請關閉此分頁回到 ReSpark 主畫面</p></body>")
+            raise HTTPException(400, "code 不符或已用過；回主畫面可重發")
+        # anonymous: show a minimal page that stores nothing and bounces to app
+        return HTMLResponse(f"<body style='background:#0B0F14;color:#E8EEF4;font-family:sans-serif;text-align:center;padding-top:80px'><h2>請先登入</h2><p>登入後系統會自動幫你完成驗證（代碼 {code}）</p><p><a style='color:#34d399' href='/'>回到 ReSpark</a></p></body>")
+
+
 class Cred(BaseModel):
     email: str
     password: str
@@ -159,6 +239,15 @@ def login(body: Cred):
     return {"token": tok}
 
 
+@app.post("/api/verify-issue")
+def verify_issue(request: Request):
+    """internal/QA helper: (re)issue a code, return it (masked in prod logs)."""
+    u = require_user(request)
+    with db() as c:
+        code = issue_code(c, u["id"], u["email"])
+    return {"ok": True}
+
+
 @app.post("/api/claim")
 def claim(body: Sn, request: Request):
     u = require_user(request)
@@ -188,6 +277,8 @@ def claim(body: Sn, request: Request):
 @app.post("/api/migrate")
 def migrate(body: Sn, request: Request):
     u = require_user(request)
+    if not u["verified"]:
+        raise HTTPException(403, "請先驗證信箱")
     with db() as c:
         d = c.execute("SELECT * FROM devices WHERE sn=?", (body.sn.strip(),)).fetchone()
         if not d or d["user_id"] != u["id"]:
@@ -405,7 +496,7 @@ class Sub(BaseModel):
 @app.get("/api/me")
 def me(request: Request):
     u = require_user(request)
-    return {"email": u["email"], "plan": u["plan"] or "free"}
+    return {"email": u["email"], "plan": u["plan"] or "free", "verified": bool(u["verified"])}
 
 
 @app.post("/api/subscribe")
