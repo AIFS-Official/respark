@@ -82,6 +82,15 @@ table.tele td.v{color:#8fd8b8}
 .pin{display:flex;gap:6px;margin:20px 0 4px}
 .pin input{flex:1;min-width:0;text-align:center;font-size:19px;font-family:ui-monospace,Menlo,monospace;padding:12px 0;letter-spacing:0}
 .pin input::placeholder{color:#3C4A5C}
+.gearwrap{position:relative}
+.gear{background:none;border:1px solid var(--line);border-radius:9px;color:var(--ink2);width:34px;height:34px;font-size:16px;cursor:pointer}
+.gmenu{position:absolute;right:0;top:40px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;display:none;min-width:148px;box-shadow:0 10px 30px rgba(0,0,0,.55);z-index:60}
+.gmenu.open{display:block}
+.gmenu a{display:block;padding:9px 12px;border-radius:7px;color:var(--ink2);text-decoration:none;font-size:13.5px;white-space:nowrap}
+.gmenu a:hover{background:#1B2634;color:var(--ink)}
+.gmenu a.on{color:var(--g1)}
+.view{display:none}
+.view.on{display:block}
 footer{margin-top:30px;text-align:center;font-size:11.5px;color:var(--ink3);line-height:1.9}
 footer a{color:var(--ink3)}
 </style>
@@ -99,6 +108,14 @@ footer a{color:var(--ink3)}
   </svg>
   <div class="wordmark">Re<b>Spark</b></div>
   <div class="hspacer"></div>
+  <div class="gearwrap hidden" id="gearwrap">
+    <button class="gear" aria-label="menu" onclick="event.stopPropagation();document.getElementById('gmenu').classList.toggle('open')">&#9881;</button>
+    <div class="gmenu" id="gmenu">
+      <a href="#" id="m-dash" onclick="return go('dash')">Dashboard</a>
+      <a href="#" id="m-set" onclick="return go('set')">設定</a>
+      <a href="#" id="m-don" onclick="return go('don')">捐款</a>
+    </div>
+  </div>
   <span class="who hidden" id="me"></span>
   <a class="out hidden" id="logout" href="#" onclick="logout();return false">登出</a>
 </header>
@@ -119,7 +136,7 @@ footer a{color:var(--ink3)}
   <button onclick="reg()">建立帳號</button>
   <button class="sec" onclick="login()">既有帳號登入</button>
   <div id="msg"></div>
-  <p class="sub" style="margin:12px 0 0">註冊即同意<a href="/legal/terms">條款</a>・<a href="/legal/privacy">隱私</a>・<a href="/legal/refund">退款</a>政策。與 Energizer／Homepower 無隸屬關係。</p>
+  <p class="sub" style="margin:12px 0 0">註冊即同意<a href="/legal/terms">條款</a>・<a href="/legal/privacy">隱私</a>・<a href="/legal/donations">捐款說明</a>。與 Energizer／Homepower 無隸屬關係。</p>
 </div>
 
 <div class="card hidden" id="vbox">
@@ -168,8 +185,11 @@ footer a{color:var(--ink3)}
   <div id="subbtns"></div>
 </div>
 
+<div class="view" id="v-dash"></div>
+<div class="view" id="v-set"></div>
+<div class="view" id="v-don"></div>
 <footer>
-  <a href="/legal/terms">條款</a> · <a href="/legal/privacy">隱私</a> · <a href="/legal/refund">退款</a> · support@respark.cc
+  <a href="/legal/terms">條款</a> · <a href="/legal/privacy">隱私</a> · <a href="/legal/donations">捐款說明</a> · support@respark.cc
 </footer>
 </main>
 
@@ -247,9 +267,12 @@ async function afterLogin(){
     d.devices.filter(x=>!x.migrated).forEach(dv=>{
       $('actions').innerHTML += `<button onclick="migrate('${dv.sn}')">搬移到 ReSpark 雲端</button>`; });
     if(allMig){
+      allMigFlag = true;
       renderSub();
       d.devices.forEach(dv=>{ $('actions').innerHTML += `<button class="sec" onclick="rollback('${dv.sn}')">回到原廠雲端</button>`; });
       rail(4);
+      $('gearwrap').classList.remove('hidden');
+      showView('dash');
     }
     if(migratedSn) startTele(migratedSn);
   }catch(e){ say(e.message); }
@@ -257,6 +280,24 @@ async function afterLogin(){
 async function claim(){ busy(1); try{ await api('/api/claim',{sn:$('sn').value.trim()}); afterLogin(); }
   catch(e){ say(e.message); } finally{ busy(0); } }
 
+let VIEW = null, allMigFlag = false;
+function mountViews(){
+  $('v-dash').append($('telebox'));
+  $('v-set').append($('auth'), $('vbox'), $('claimbox'), $('devbox'));
+  $('v-don').append($('subbox'));
+  showView('set');
+}
+function showView(n){
+  VIEW = n;
+  for(const v of ['dash','set','don']){
+    $('v-'+v).classList.toggle('on', v===n);
+    const mi = document.getElementById('m-'+v);
+    if(mi) mi.classList.toggle('on', v===n);
+  }
+  $('gmenu').classList.remove('open');
+}
+function go(n){ showView(n); return false; }
+document.addEventListener('click', function(){ const g=$('gmenu'); if(g) g.classList.remove('open'); });
 let teleTimer = null, lastSn = null;
 const GROUPS = [
   [['soc','剩餘電量'],['soh','健康度 SoH'],['mode','運行模式'],['chg_set','充電功率設定']],
@@ -382,7 +423,7 @@ async function renderSub(){
     '<button class="sec" style="margin-top:0" onclick="donate(20)">AUD 20</button></div>'+
     '<div class="row" style="margin-top:8px"><input id="damt" type="number" min="1" max="200" placeholder="自訂金額" style="flex:1">'+
     '<button class="sec" style="width:auto;margin-top:0" onclick="donate(1*$(\'damt\').value||0)">支持</button></div>'+
-    '<p class="sub" style="margin:10px 0 0">一次性捐款：不自動扣款、無需取消。七日內可申請退回。</p>';
+    '<p class="sub" style="margin:10px 0 0">一次性自願捐款：不自動扣款、不續費、不設退款。明細見<a href="/legal/donations">捐款說明</a>。</p>';
 }
 async function donate(a){
   if(!a || a<1){ say('請選擇金額'); return; }
@@ -391,6 +432,7 @@ async function donate(a){
 
 function boxFocus(){ const p=$('pin'); if(p.children.length) p.children[0].focus(); }
 if(tok) afterLogin(); else rail(0);
+mountViews();
 if(location.search.includes('sub=ok')) setTimeout(()=>say('捐款已送達，感謝支持。', 1), 300);
 if(location.search.includes('sub=cancel')) setTimeout(()=>say('已返回，捐款隨時歡迎。', 1), 300);
 </script>
