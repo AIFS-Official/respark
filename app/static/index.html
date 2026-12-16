@@ -124,7 +124,7 @@ footer a{color:var(--ink3)}
 
 <div class="card hidden" id="vbox">
   <h2>驗證信箱</h2>
-  <p class="sub">驗證信已寄至 <strong id="vmail" style="word-break:break-all;color:var(--ink)"></strong>，請輸入信中的 8 位驗證碼。</p>
+  <p class="sub">驗證信已寄至 <strong id="vmail" style="word-break:break-all;color:var(--ink)"></strong>，請輸入信中的 6 位驗證碼。</p>
   <div class="pin" id="pin"></div>
   <button id="vbtn" onclick="enterV()" disabled>確認驗證</button>
   <button class="txt" id="resendbtn" onclick="resendV()">重新發送驗證信</button>
@@ -146,9 +146,19 @@ footer a{color:var(--ink3)}
 </div>
 
 <div class="card hidden" id="telebox">
-  <h2>實時狀態</h2>
-  <div class="livebar"><span class="pulse"></span>即時接收中，每 5 秒更新</div>
-  <table class="tele"><thead><tr><th>項目</th><th>數值</th><th>更新時間</th></tr></thead><tbody id="telebody"><tr><td colspan="3" class="small">等待數據——電池通電後開始回報。</td></tr></tbody></table>
+  <h2>設備管理</h2>
+  <div id="socrow" style="display:flex;align-items:baseline;gap:10px;margin:10px 0 2px">
+    <span id="socnum" style="font-size:34px;font-weight:800;color:var(--g1)">--</span>
+    <span style="color:var(--ink3);font-size:13px">剩餘電量</span>
+    <span class="hspacer"></span>
+    <span class="pill idle" id="runstate">等待數據</span>
+  </div>
+  <div style="height:6px;border-radius:3px;background:#1B2634;margin:4px 0 12px;overflow:hidden"><div id="socbar" style="height:100%;width:0;background:linear-gradient(90deg,#10B981,#A3E635)"></div></div>
+  <div class="livebar"><span class="pulse"></span><span id="teleinfo">即時接收中</span></div>
+  <table class="tele"><tbody id="telebody"><tr><td class="small">等待數據——電池每個週期自動回報。</td></tr></tbody></table>
+  <div class="row" style="margin-top:12px">
+    <button class="sec" style="margin-top:0" onclick="startTele(lastSn, true)">立即更新</button>
+  </div>
   <p class="sub" style="margin:10px 0 0">數據為唯讀顯示；遠端調整功能開發中。</p>
 </div>
 
@@ -218,7 +228,6 @@ async function afterLogin(){
     $('vbox').classList.add('hidden');
     $('me').textContent = me.email; $('logout').textContent = '登出';
     $('claimbox').classList.remove('hidden'); $('devbox').classList.remove('hidden');
-    renderSub();
     const d = await api('/api/devices', null, 'GET');
     const claimed = d.devices.length > 0;
     rail(claimed ? 3 : 2);
@@ -238,6 +247,7 @@ async function afterLogin(){
     d.devices.filter(x=>!x.migrated).forEach(dv=>{
       $('actions').innerHTML += `<button onclick="migrate('${dv.sn}')">搬移到 ReSpark 雲端</button>`; });
     if(allMig){
+      renderSub();
       d.devices.forEach(dv=>{ $('actions').innerHTML += `<button class="sec" onclick="rollback('${dv.sn}')">回到原廠雲端</button>`; });
       rail(4);
     }
@@ -247,27 +257,49 @@ async function afterLogin(){
 async function claim(){ busy(1); try{ await api('/api/claim',{sn:$('sn').value.trim()}); afterLogin(); }
   catch(e){ say(e.message); } finally{ busy(0); } }
 
-let teleTimer = null;
-const FLD = {pct:'剩餘容量',soh:'健康度',rem:'實際容量',cap:'設計容量',v:'電壓',t:'溫度',cv1:'電芯 1',cv2:'電芯 2',cv3:'電芯 3',cyc:'循環次數',status:'狀態',fault:'故障碼',chg:'充電狀態',in:'輸入功率',out:'輸出功率'};
-function startTele(sn){
-  if(teleTimer) return;
+let teleTimer = null, lastSn = null;
+const GROUPS = [
+  [['soc','剩餘電量'],['soh','健康度 SoH'],['mode','運行模式'],['chg_set','充電功率設定']],
+  [['chg_ac_w','充電功率 (AC)'],['dis_ac_w','放電功率 (AC)'],['chg_dc_w','充電功率 (DC)'],['dis_dc_w','放電功率 (DC)']],
+  [['pv_w','太陽能功率'],['import_w','市電輸入'],['export_w','市電輸出'],['backup_w','備援電路']],
+  [['pack_v','電池電壓'],['ac_v','交流電壓'],['hz','市電頻率'],['batt_t','電池溫度'],['inv_t','逆變器溫度']],
+  [['pv_kwh','今日太陽能'],['chg_kwh','今日充電'],['dis_kwh','今日放電'],['import_kwh','今日輸入'],['export_kwh','今日輸出']],
+];
+async function startTele(sn, force){
+  lastSn = sn;
   $('telebox').classList.remove('hidden');
+  if(teleTimer && !force) return;
+  if(teleTimer) clearInterval(teleTimer);
   const pull = async () => {
     try{
-      const d = await api('/api/telemetry?sn='+sn, null, 'GET');
-      const rows = Object.entries(d.telemetry)
-        .sort((a,b)=>b[1].ts-a[1].ts).slice(0,12)
-        .map(([t,v])=>{
-          const key = t.split('/').pop();
-          let val = String(v.payload).slice(0,48);
-          try{ const j=JSON.parse(v.payload); if(typeof j==='object') val = Object.values(j).slice(0,4).join(' · '); }catch(e){}
-          const name = FLD[key] || key;
-          return `<tr><td>${name}</td><td class="v">${val}</td><td>${new Date(v.ts*1000).toLocaleTimeString()}</td></tr>`;
-        });
-      $('telebody').innerHTML = rows.join('') || '<tr><td colspan="3" class="small">等待數據——電池通電後開始回報。</td></tr>';
+      const d = await api('/api/state?sn='+sn, null, 'GET');
+      const byKey = {}; d.fields.forEach(f=>byKey[f.key]=f.value);
+      if(d.ts){
+        $('teleinfo').textContent = '更新於 ' + new Date(d.ts*1000).toLocaleTimeString() + '（每 30 秒自動刷新）';
+      } else {
+        $('teleinfo').textContent = '等待電池回報……（閘道每個週期自動上報）';
+      }
+      const soc = parseInt(byKey.soc||'0',10);
+      $('socnum').textContent = d.ts ? (byKey.soc||'--') : '--';
+      $('socbar').style.width = (isNaN(soc)?0:Math.max(2,Math.min(100,soc))) + '%';
+      const chg = parseFloat(byKey['充電功率 (AC)'])||parseFloat(byKey['charging']||'0')||0;
+      const dis = parseFloat(byKey['放電功率 (AC)'])||0;
+      let st = '待機', cls='idle';
+      if(d.ts){
+        if((byKey.chg_ac_w||byKey['chg_ac_w']||0) && parseFloat((byKey.fields||[]).length?0:0)==0){}
+        const cw = (d.fields.find(f=>f.key==='chg_ac_w')||{}).value, dw = (d.fields.find(f=>f.key==='dis_ac_w')||{}).value;
+        const cv = parseFloat(cw)||0, dv2 = parseFloat(dw)||0;
+        if(cv>30){ st='充電中'; cls='live'; } else if(dv2>30){ st='放電中'; cls='live'; }
+      }
+      const rs=$('runstate'); rs.textContent = d.ts ? st : '等待數據'; rs.className = 'pill ' + (d.ts && cls==='live' ? 'live' : 'idle');
+      $('telebody').innerHTML = GROUPS.map(g=>g.map(k=>{
+        const f = d.fields.find(x=>x.key===k[0]);
+        return f ? `<tr><td>${k[1]}</td><td class="v">${f.value}</td></tr>` : '';
+      }).join('')).join('');
+      if(!d.fields.length) $('telebody').innerHTML = '<tr><td class="small">等待電池回報寄存器數據——搬移後第一个回報週期内會出現。</td></tr>';
     }catch(e){}
   };
-  pull(); teleTimer = setInterval(pull, 5000);
+  pull(); teleTimer = setInterval(pull, 30000);
 }
 
 let watchTimer = null;
@@ -304,7 +336,7 @@ async function rollback(sn){
 function buildPin(){
   const box = $('pin');
   if(box.children.length) return;
-  for(let i=0;i<8;i++){
+  for(let i=0;i<6;i++){
     const el = document.createElement('input');
     el.inputMode='numeric'; el.maxLength=1; el.autocomplete = i===0 ? 'one-time-code' : 'off';
     el.addEventListener('input', ()=>{
@@ -318,9 +350,9 @@ function buildPin(){
     });
     el.addEventListener('paste', e=>{
       e.preventDefault();
-      const t = (e.clipboardData.getData('text')||'').replace(/\D/g,'').slice(0,8);
+      const t = (e.clipboardData.getData('text')||'').replace(/\D/g,'').slice(0,6);
       [...t].forEach((ch,j)=>{ if(box.children[j]) box.children[j].value=ch; });
-      box.children[Math.min(t.length,7)].focus();
+      box.children[Math.min(t.length,5)].focus();
       $('vbtn').disabled = pinCode().length!==8;
     });
     box.appendChild(el);
@@ -329,7 +361,7 @@ function buildPin(){
 function pinCode(){ return [...$('pin').children].map(i=>i.value).join(''); }
 async function enterV(){
   const c = pinCode();
-  if(c.length!==8){ say('請輸入完整的 8 位驗證碼'); return; }
+  if(c.length!==6){ say('請輸入完整的 6 位驗證碼'); return; }
   busy(1); try{ await api('/api/verify',{code:c}); afterLogin(); }catch(e){ say(e.message); busy(0); }
 }
 let resendTimer=null;

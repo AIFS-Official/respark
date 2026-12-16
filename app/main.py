@@ -124,6 +124,109 @@ def require_user(request: Request) -> sqlite3.Row:
     return row
 
 
+# ---------- battery telemetry: Modbus frame decode ----------
+def _crc16(data: bytes) -> int:
+    crc = 0xFFFF
+    for b in data:
+        crc ^= b
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0xA001 if crc & 1 else crc >> 1
+    return crc
+
+# reg: (key, scale, unit, zh label)  — mapping per docs/BATTERY-PARAMETERS.md
+REG_MAP = {
+    0:   ("mode", 1, "", None),
+    4:   ("pack_v", 0.1, "V", "電池電壓"),
+    5:   ("soc", 1, "%", "剩餘電量"),
+    7:   ("pv_w", 1, "W", "太陽能功率"),
+    10:  ("chg_dc_w", 1, "W", "DC 充電功率"),
+    11:  ("dis_dc_w", 1, "W", "DC 放電功率"),
+    12:  ("ac_v", 0.1, "V", "交流電壓"),
+    15:  ("hz", 0.01, "Hz", "市電頻率"),
+    16:  ("dis_ac_w", 1, "W", "AC 放電功率"),
+    17:  ("chg_ac_w", 1, "W", "AC 充電功率"),
+    24:  ("backup_w", 1, "W", "備援電路功率"),
+    26:  ("export_w", 1, "W", "市電輸出"),
+    27:  ("import_w", 1, "W", "市電輸入"),
+    28:  ("pv_kwh", 0.01, "kWh", "今日太陽能"),
+    31:  ("dis_kwh", 0.01, "kWh", "今日放電"),
+    32:  ("chg_kwh", 0.01, "kWh", "今日充電"),
+    36:  ("export_kwh", 0.01, "kWh", "今日輸出"),
+    37:  ("import_kwh", 0.01, "kWh", "今日輸入"),
+    88:  ("soh", 1, "%", "健康度 SoH"),
+    89:  ("chg_set", 1, "%", "充電功率設定"),
+    141: ("batt_t", 1, "°C", "電池溫度"),
+    142: ("inv_t", 1, "°C", "逆變器溫度"),
+}
+MODE_LABEL = {0: "自動", 16: "半自動", 32: "手動"}
+
+
+def decode_frames(payload: str) -> dict:
+    """Payload = hex string of a 01 04 response frame. Returns {start, regs{reg:value}, ts-less}."""
+    import struct as _st
+    try:
+        raw = bytes.fromhex(payload.strip())
+    except ValueError:
+        return None
+    # MQTT Output payloads carry a 2-byte seq prefix (0x30+seq, 0x02)
+    if len(raw) > 4 and raw[0] in range(0x30, 0x3A) and raw[1] == 0x02:
+        raw = raw[2:]
+    if len(raw) < 16 or raw[1] != 0x04:
+        return None
+    nbytes = raw[14]
+    if len(raw) != 15 + nbytes + 2:
+        return None
+    if _crc16(raw[:-2]) != int.from_bytes(raw[-2:], "little"):
+        return None
+    start = int.from_bytes(raw[12:14], "little")
+    regs = _st.unpack(f"<{nbytes // 2}H", raw[15:15 + nbytes])
+    return {start + i: v for i, v in enumerate(regs)}
+
+
+@app.get("/api/state")
+def state(request: Request, sn: str = ""):
+    u = require_user(request)
+    with db() as c:
+        mine = {r["sn"] for r in c.execute("SELECT sn FROM devices WHERE user_id=?", (u["id"],))}
+    if sn not in mine:
+        raise HTTPException(403, "not your device")
+    f = Path(__file__).parent / "telemetry.json"
+    try:
+        raw = json.loads(f.read_text())
+    except Exception:
+        raw = {}
+    merged, newest_ts = {}, 0
+    for topic, val in raw.items():
+        parts = topic.split("/")
+        if len(parts) < 3 or parts[1] != sn or not isinstance(val, dict):
+            continue
+        payload = str(val.get("payload", ""))
+        p = payload.strip().lower()
+        if not (p.startswith("0104") or (len(p) > 4 and p[:2] in [f"{x:x}" for x in range(0x30, 0x3A)] and p[2:4] == "02" and p[4:8] == "0104")):
+            continue
+        regs = decode_frames(payload)
+        if regs:
+            merged.update(regs)
+            newest_ts = max(newest_ts, val.get("ts", 0))
+    fields = []
+    SIGNED = {"pv_w", "batt_t", "inv_t"}
+    for reg, (key, scale, unit, label) in REG_MAP.items():
+        if reg not in merged:
+            continue
+        v = merged[reg]
+        if key in SIGNED and v > 32767:
+            v -= 65536
+        if key == "mode":
+            show = MODE_LABEL.get(v, f"模式 {v}")
+        else:
+            sv = v * scale
+            show = f"{sv:.0f}" if scale >= 1 else f"{sv:.2f}"
+            if unit:
+                show += " " + unit
+        fields.append({"key": key, "label": label or key, "value": show})
+    return {"sn": sn, "ts": newest_ts, "regs_seen": len(merged), "fields": fields}
+
+
 # ---------- email verification (Resend) ----------
 RESEND_KEY = ""          # resolved lazily via _env (defined further below)
 MAIL_FROM = "ReSpark <onboarding@respark.cc>"
@@ -147,7 +250,7 @@ def send_verify_email(email: str, code: str) -> None:
 
 
 def issue_code(c: sqlite3.Connection, uid: int, email: str) -> str:
-    code = f"{secrets.randbelow(10**8):08d}"
+    code = f"{secrets.randbelow(10**6):06d}"
     c.execute("UPDATE users SET vcode=? WHERE id=?", (code, uid))
     send_verify_email(email, code)
     return code
