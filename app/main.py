@@ -134,12 +134,12 @@ def send_verify_email(email: str, code: str) -> None:
     link = f"{SITE}/verify?code={code}"
     html = f"""<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:0 auto;padding:32px 20px;color:#E8EEF4;background:#0B0F14;border-radius:14px">
       <div style="font-size:20px;font-weight:800;margin-bottom:14px">Re<span style="color:#34d399">Spark</span></div>
-      <p style="font-size:15px;line-height:1.7">還差一步——按下面的鈕，把帳號和信箱接上線：</p>
+      <p style="font-size:15px;line-height:1.7">還差一步——按下面的鈕，或輸入驗證碼 <b style="color:#34d399;font-size:18px;letter-spacing:3px">{code}</b>：</p>
       <p style="margin:22px 0"><a href="{link}" style="background:linear-gradient(90deg,#34d399,#a3e635);color:#0B0F14;font-weight:700;text-decoration:none;padding:12px 26px;border-radius:10px;display:inline-block">驗證我的信箱</a></p>
-      <p style="font-size:13px;color:#66788A">連結用不開心？複製這串代碼到驗證頁：<b style="color:#E8EEF4">{code}</b><br>沒請求 ReSpark？忽略此信即可。</p>
+      <p style="font-size:13px;color:#66788A">沒請求 ReSpark？忽略此信即可。</p>
     </div>"""
     data = urllib.parse.urlencode({"from": MAIL_FROM, "to": email,
-                                   "subject": "驗證你的 ReSpark 信箱", "html": html}).encode()
+                                   "subject": f"你的 ReSpark 驗證碼：{code}", "html": html}).encode()
     req = urllib.request.Request("https://api.resend.com/emails", data=data, method="POST",
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/x-www-form-urlencoded",
                  "User-Agent": "ReSparkApp/1.0 (respark.cloud)"})
