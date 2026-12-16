@@ -316,6 +316,20 @@ def logo():
     return FileResponse(f, media_type="image/svg+xml")
 
 
+@app.get("/manifest.json")
+def manifest():
+    return FileResponse(Path(__file__).parent / "static" / "manifest.json",
+                        media_type="application/manifest+json")
+
+
+@app.get("/{name}.png")
+def app_icon(name: str):
+    if name not in {"icon-192", "icon-512", "apple-touch-icon"}:
+        raise HTTPException(status_code=404)
+    return FileResponse(Path(__file__).parent / "static" / f"{name}.png",
+                        media_type="image/png")
+
+
 @app.get("/legal/{page}", response_class=HTMLResponse)
 def legal(page: str):
     if page not in {"terms", "privacy", "refund"}:
