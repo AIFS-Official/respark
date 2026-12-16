@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReSpark — 電池重生</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#0e1116;color:#e6e6e6;margin:0;padding:24px;display:flex;justify-content:center}
+main{max-width:460px;width:100%}
+h1{color:#7dd87d;font-size:1.4em}
+.card{background:#171c24;border-radius:12px;padding:16px;margin:12px 0}
+input,button{width:100%;box-sizing:border-box;padding:10px;margin:6px 0;border-radius:8px;border:1px solid #333;background:#0e1116;color:#eee}
+button{background:#2e7d32;color:#fff;border:none;font-weight:bold;cursor:pointer}
+button.sec{background:#333}
+#log{white-space:pre-wrap;font-family:monospace;font-size:.8em;color:#9c9;background:#0a0d10;padding:8px;border-radius:8px;display:none}
+.hidden{display:none}
+.small{font-size:.8em;color:#888}
+</style>
+</head>
+<body>
+<main>
+<h1>⚡ ReSpark</h1>
+<div class="small">把你的 Homepower 電池接回人间</div>
+
+<div class="card" id="auth">
+  <div id="regbox">
+    <input id="email" type="email" placeholder="Email">
+    <input id="pw" type="password" placeholder="密碼（至少 8 碼）">
+    <button onclick="reg()">註冊</button>
+    <button class="sec" onclick="login()">登入</button>
+  </div>
+  <div id="mebox" class="hidden">
+    <span id="me"></span>
+    <button class="sec" onclick="logout()">登出</button>
+  </div>
+  <div id="msg" class="small"></div>
+</div>
+
+<div class="card hidden" id="claimbox">
+  <b>綁定我的電池</b>
+  <div class="small">序號在 Gateway 底部（8–16 位數字）</div>
+  <input id="sn" placeholder="序號，例 2009XXXXXX">
+  <button onclick="claim()">綁定</button>
+  <div id="claimout" class="small"></div>
+</div>
+
+<div class="card hidden" id="devbox">
+  <b>我的設備</b>
+  <div id="devlist"></div>
+  <div id="actions"></div>
+</div>
+
+<div id="log"></div>
+</main>
+<script>
+let tok = localStorage.getItem('respark_tok') || '';
+const $ = id => document.getElementById(id);
+function say(t){ $('msg').textContent = t; }
+function log(t){ $('log').style.display='block'; $('log').textContent += '\n> ' + t; }
+async function api(path, body, method){
+  const r = await fetch(path, {method: method||'POST',
+    headers:{'content-type':'application/json','authorization':'Bearer '+tok},
+    body: body?JSON.stringify(body):undefined});
+  const d = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.detail ? (typeof d.detail==='string'?d.detail:JSON.stringify(d.detail)) : r.status);
+  return d;
+}
+async function reg(){ try{ await api('/api/register',{email:$('email').value,password:$('pw').value}); say('註冊成功，請按登入'); }catch(e){ say('✗ '+e.message); } }
+async function login(){ try{ const d=await api('/api/login',{email:$('email').value,password:$('pw').value}); tok=d.token; localStorage.setItem('respark_tok',tok); say(''); afterLogin(); }catch(e){ say('✗ '+e.message); } }
+function logout(){ tok=''; localStorage.removeItem('respark_tok'); location.reload(); }
+async function afterLogin(){
+  try{
+    $('regbox').classList.add('hidden'); $('mebox').classList.remove('hidden');
+    $('me').textContent = '已登入';
+    $('claimbox').classList.remove('hidden'); $('devbox').classList.remove('hidden');
+    const d = await api('/api/devices',null,'GET');
+    $('devlist').innerHTML = d.devices.length ? '' : '<div class="small">還沒有綁定設備</div>';
+    $('actions').innerHTML = '';
+    for(const dv of d.devices){
+      const seen = dv.last_seen ? new Date(dv.last_seen*1000).toLocaleTimeString() : '從未上線';
+      const state = dv.migrated ? '🟢 已入住 ReSpark' : '⚪ 還在原廠雲';
+      $('devlist').innerHTML += `<div style="margin-top:8px"><b>${dv.sn}</b> ${state}<div class="small">最後心跳: ${seen}</div></div>`;
+      if(!dv.migrated)
+        $('actions').innerHTML += `<button onclick="migrate('${dv.sn}')">🚚 搬進 ReSpark（自動遷移）</button>`;
+      else
+        $('actions').innerHTML += `<button class="sec" onclick="rollback('${dv.sn}')">回原廠雲（回滾）</button>`;
+    }
+  }catch(e){ say('session 失效，請重新登入'); }
+}
+async function claim(){ try{ const d=await api('/api/claim',{sn:$('sn').value}); $('claimout').textContent='綁定成功 ✓'; afterLogin(); }catch(e){ $('claimout').textContent='✗ '+e.message; } }
+async function migrate(sn){ try{ await api('/api/migrate',{sn}); log('指令已排程 — 電池每 60 秒取件，請保持供電'); setTimeout(afterLogin, 15000); }catch(e){ log('✗ '+e.message); } }
+async function rollback(sn){ try{ await api('/api/rollback',{sn}); log('回滾指令已排程'); setTimeout(afterLogin, 15000); }catch(e){ log('✗ '+e.message); } }
+if(tok) afterLogin();
+</script>
+</body>
+</html>

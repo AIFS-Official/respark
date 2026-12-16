@@ -11,10 +11,17 @@
 - 教訓：`max_queue_messages` 是 bridge 專屬指令，top-level 會拒絕啟動；0.0.0.0 與 127.0.0.1 同 port 雙 listener 互斥；QoS0 ACL 拒絕是靜默的，測試要用 QoS1+旁聽
 - 管理：/root/watchdog.sh（300s 迴圈）管 mosquitto；手動重啟 `pkill -x mosquitto; setsid /usr/sbin/mosquitto -c /var/tmp/mosq.conf &`
 
-## 公網接入（待辦，二選一決策見下）
-1. **Console 公網 port allocation**（跟 web 的 28549 同機制，~0.25 bolts/日）→ edge `sg-sgp07.altare.global:<新port>` → 轉 VPS:1883。控制台 UI 購買（無 API）
-2. Altare named TCP tunnel（需帳號層 token＋Plus）——目前 team token 玩不了 tunnel
-建議 1（持久、免常駐程序）。之後 CF 建 `mqtt.respark.cloud`（DNS-only CNAME → sg-sgp07.altare.global），gateway 填 host＋port 即可。
+## 公網接入（12-16 進行中）
+- 第三個 allocation：**26796**（擁有者控制台購買）；容器端 mosquitto 已加 `listener 26796`
+- **映射鐵律（實測）**：edge 只轉發「有 domain item 且 active」的 allocation；raw TCP 到 non-CF 節點 IP 才通得過
+- Altare domain item：`mqtt.respark.cloud` → allocationId 107845（POST API 帶 `allocationId` 欄位；kind 只有 https 可用，"tcp" 會被歸一化成 https）；狀態 verifying 中
+- CF DNS：`mqtt.respark.cloud` 原 CNAME→edge.go.altare.global（CF proxied，104.18.x **不收 26796 非標 port**）→ 改 **A → 172.241.7.103（sg-sgp07 節點公網 IP）DNS-only**
+- ⚠️ 二世界待判：若 Altare 驗證堅持 CNAME 且 DNAT 以 active 为前提 → 退回用 `sg-sgp07.altare.global:26796` 當 device host（節點綁定，遷移時改）；若 A record 不影響 DNAT → mqtt.respark.cloud 為正式 host
+- 端到端測試待 active/拒驗證後執行（mosquitto_pub -h <host> -p 26796 -u testen -P <出廠pw>）
+
+## 裝置遷移憑證（出厂共用帳號映射）
+- `testen/0401910433`（出廠帳號，全部未遷移電池共用）→ 已加入 respark.passwd + ACL 限定 `Enertek/2009XXXXXX/#`
+- 遷移完成後 wizard 應改寫為 `user=<sn>` + 隨機密碼（逐機隔離），出廠帳號即可除役
 
 ## 新用戶裝機流程（已驗證的機制支撐）
 - 電池/Gateway 上**零安裝**：weMonitorService 出廠內建；改三個 uci 欄位（host/user/pwd）即轉雲

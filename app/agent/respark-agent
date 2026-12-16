@@ -1,0 +1,17 @@
+#!/bin/sh
+# ReSpark agent — gateway-side task puller (cron: * * * * * /usr/sbin/respark-agent)
+# Requires: /etc/respark/agent.conf with API= SN= TOKEN=
+C=/etc/respark/agent.conf
+[ -f "$C" ] || exit 0
+. "$C"
+[ -n "$API" ] && [ -n "$SN" ] && [ -n "$TOKEN" ] || exit 0
+
+T=/tmp/respark_task.sh
+CODE=$(curl -m 15 -sk "$API/agent/task?sn=$SN&token=$TOKEN" -o "$T" -w "%{http_code}" 2>/dev/null)
+[ "$CODE" = "200" ] || exit 0
+[ -s "$T" ] || exit 0
+
+OUT=$(sh "$T" 2>&1 | head -c 1500)
+curl -m 15 -sk -X POST "$API/agent/ack?sn=$SN&token=$TOKEN" --data-binary "$OUT" -H 'Content-Type: text/plain' >/dev/null 2>&1
+rm -f "$T"
+exit 0

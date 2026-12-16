@@ -1,0 +1,282 @@
+"""ReSpark v0 — registration, device claim, agent command channel.
+Deploy: altare-sg2 /home/respark/app (uvicorn :3002, nginx routes respark.cloud)
+Plain-text agent protocol (busybox-friendly, no JSON escaping):
+  GET /agent/task?sn=&token=   -> 204 no task | 200 plain shell script
+  POST /agent/ack?sn=&token=   <- body = execution output (urlencoded)
+"""
+import hashlib
+import re
+import secrets
+import sqlite3
+import subprocess
+import time
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import HTMLResponse, FileResponse
+from pydantic import BaseModel
+
+DB = Path(__file__).parent / "respark.db"
+BROKER_HOST = "mqtt.respark.cloud"
+BROKER_PORT = "26796"
+SN_RE = re.compile(r"^[0-9]{8,16}$")
+
+app = FastAPI(docs_url=None, redoc_url=None)
+
+
+def db() -> sqlite3.Connection:
+    c = sqlite3.connect(DB)
+    c.row_factory = sqlite3.Row
+    return c
+
+
+def init() -> None:
+    with db() as c:
+        c.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS users(
+              id INTEGER PRIMARY KEY, email TEXT UNIQUE, passhash TEXT, created REAL);
+            CREATE TABLE IF NOT EXISTS sessions(
+              token TEXT PRIMARY KEY, user_id INTEGER, created REAL);
+            CREATE TABLE IF NOT EXISTS devices(
+              sn TEXT PRIMARY KEY, user_id INTEGER, agent_token TEXT,
+              broker_pw TEXT, plan TEXT DEFAULT 'free', migrated INTEGER DEFAULT 0,
+              last_seen REAL, last_result TEXT, claimed REAL);
+            CREATE TABLE IF NOT EXISTS tasks(
+              id INTEGER PRIMARY KEY, sn TEXT, script TEXT, status TEXT DEFAULT 'pending',
+              created REAL);
+            """
+        )
+
+
+init()
+
+MIGRATE_TMPL = (
+    "uci set we2.mqtt.host='{host}'\n"
+    "uci set we2.mqtt.port='{port}'\n"
+    "uci set we2.mqtt.user='{sn}'\n"
+    "uci set we2.mqtt.pwd='{pw}'\n"
+    "uci commit we2\n"
+    "/etc/init.d/wemqtt restart\n"
+    "echo MIGRATION-DONE\n"
+)
+ROLLBACK_TMPL = (
+    "uci set we2.mqtt.host='in.tm.enertek.com.au'\n"
+    "uci set we2.mqtt.port='1884'\n"
+    "uci set we2.mqtt.user='testen'\n"
+    "uci set we2.mqtt.pwd='0401910433'\n"
+    "uci commit we2\n"
+    "/etc/init.d/wemqtt restart\n"
+    "echo ROLLBACK-DONE\n"
+)
+
+
+def hashpw(pw: str) -> str:
+    return hashlib.sha256(("respark:" + pw).encode()).hexdigest()
+
+
+PWFILE = "/var/tmp/mosqsrc/mosquitto/respark.passwd"
+ACLFILE = "/var/tmp/mosqsrc/mosquitto/respark.acl"
+
+
+def broker_provision(sn: str, pw: str) -> None:
+    """Register per-device MQTT creds + ACL, then SIGHUP mosquitto. Best-effort."""
+    try:
+        subprocess.run(["mosquitto_passwd", "-b", PWFILE, sn, pw],
+                       check=True, capture_output=True)
+        acl = Path(ACLFILE).read_text() if Path(ACLFILE).exists() else ""
+        if f"\nuser {sn}\n" not in f"\n{acl}":
+            with open(ACLFILE, "a") as f:
+                f.write(f"\nuser {sn}\ntopic readwrite Enertek/{sn}/#\n")
+        subprocess.run(["pkill", "-HUP", "-x", "mosquitto"], capture_output=True)
+    except Exception:
+        pass  # broker file ops must never block migration
+
+
+def broker_deprovision(sn: str) -> None:
+    try:
+        subprocess.run(["mosquitto_passwd", "-D", PWFILE, sn], capture_output=True)
+        subprocess.run(["pkill", "-HUP", "-x", "mosquitto"], capture_output=True)
+    except Exception:
+        pass
+
+
+def require_user(request: Request) -> sqlite3.Row:
+    tok = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip()
+    with db() as c:
+        row = c.execute(
+            "SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?",
+            (tok,),
+        ).fetchone()
+    if not row:
+        raise HTTPException(401, "login required")
+    return row
+
+
+class Cred(BaseModel):
+    email: str
+    password: str
+
+
+class Sn(BaseModel):
+    sn: str
+
+
+@app.post("/api/register")
+def register(body: Cred):
+    email = body.email.strip().lower()
+    if "@" not in email or len(body.password) < 8:
+        raise HTTPException(422, "invalid email or password<8")
+    with db() as c:
+        try:
+            c.execute(
+                "INSERT INTO users(email,passhash,created) VALUES(?,?,?)",
+                (email, hashpw(body.password), time.time()),
+            )
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "email already registered")
+    return {"ok": True}
+
+
+@app.post("/api/login")
+def login(body: Cred):
+    with db() as c:
+        u = c.execute(
+            "SELECT * FROM users WHERE email=? AND passhash=?",
+            (body.email.strip().lower(), hashpw(body.password)),
+        ).fetchone()
+        if not u:
+            raise HTTPException(401, "wrong email or password")
+        tok = secrets.token_hex(24)
+        c.execute("INSERT INTO sessions VALUES(?,?,?)", (tok, u["id"], time.time()))
+    return {"token": tok}
+
+
+@app.post("/api/claim")
+def claim(body: Sn, request: Request):
+    u = require_user(request)
+    sn = body.sn.strip()
+    if not SN_RE.match(sn):
+        raise HTTPException(422, "sn must be 8-16 digits")
+    agent_token = secrets.token_hex(12)
+    broker_pw = secrets.token_hex(12)
+    with db() as c:
+        d = c.execute("SELECT * FROM devices WHERE sn=?", (sn,)).fetchone()
+        if d and d["user_id"] and d["user_id"] != u["id"]:
+            raise HTTPException(409, "battery claimed by another account")
+        if d:
+            c.execute(
+                "UPDATE devices SET user_id=?, agent_token=?, broker_pw=? WHERE sn=?",
+                (u["id"], agent_token, broker_pw, sn),
+            )
+        else:
+            c.execute(
+                "INSERT INTO devices(sn,user_id,agent_token,broker_pw,claimed) "
+                "VALUES(?,?,?,?,?)",
+                (sn, u["id"], agent_token, broker_pw, time.time()),
+            )
+    return {"ok": True, "agent_token": agent_token}
+
+
+@app.post("/api/migrate")
+def migrate(body: Sn, request: Request):
+    u = require_user(request)
+    with db() as c:
+        d = c.execute("SELECT * FROM devices WHERE sn=?", (body.sn.strip(),)).fetchone()
+        if not d or d["user_id"] != u["id"]:
+            raise HTTPException(404, "device not yours")
+        broker_provision(d["sn"], d["broker_pw"])
+        script = MIGRATE_TMPL.format(
+            host=BROKER_HOST, port=BROKER_PORT, sn=d["sn"], pw=d["broker_pw"]
+        )
+        c.execute(
+            "INSERT INTO tasks(sn,script,created) VALUES(?,?,?)",
+            (d["sn"], script, time.time()),
+        )
+    return {"ok": True, "note": "device picks up within 60s (cron heartbeat)"}
+
+
+@app.post("/api/rollback")
+def rollback(body: Sn, request: Request):
+    u = require_user(request)
+    with db() as c:
+        d = c.execute("SELECT * FROM devices WHERE sn=?", (body.sn.strip(),)).fetchone()
+        if not d or d["user_id"] != u["id"]:
+            raise HTTPException(404, "device not yours")
+        c.execute(
+            "INSERT INTO tasks(sn,script,created) VALUES(?,?,?)",
+            (d["sn"], ROLLBACK_TMPL, time.time()),
+        )
+    return {"ok": True}
+
+
+@app.get("/api/devices")
+def devices(request: Request):
+    u = require_user(request)
+    with db() as c:
+        rows = c.execute(
+            "SELECT sn,plan,migrated,last_seen,last_result FROM devices WHERE user_id=?",
+            (u["id"],),
+        ).fetchall()
+    return {"devices": [dict(r) for r in rows]}
+
+
+# ---------- agent channel (plain text, busybox-friendly) ----------
+
+def agent_ok(sn: str, token: str) -> bool:
+    with db() as c:
+        r = c.execute(
+            "SELECT 1 FROM devices WHERE sn=? AND agent_token=?", (sn, token)
+        ).fetchone()
+    return bool(r)
+
+
+@app.get("/agent/task")
+def agent_task(sn: str, token: str):
+    if not agent_ok(sn, token):
+        raise HTTPException(403, "bad agent")
+    with db() as c:
+        c.execute("UPDATE devices SET last_seen=? WHERE sn=?", (time.time(), sn))
+        t = c.execute(
+            "SELECT * FROM tasks WHERE sn=? AND status='pending' ORDER BY id LIMIT 1",
+            (sn,),
+        ).fetchone()
+        if t:
+            c.execute("UPDATE tasks SET status='sent' WHERE id=?", (t["id"],))
+            return Response(t["script"], media_type="text/plain")
+    return Response(status_code=204)
+
+
+@app.post("/agent/ack")
+async def agent_ack(sn: str, token: str, request: Request):
+    if not agent_ok(sn, token):
+        raise HTTPException(403, "bad agent")
+    out = (await request.body())[:2000].decode(errors="replace")
+    with db() as c:
+        t = c.execute(
+            "SELECT id FROM tasks WHERE sn=? AND status='sent' ORDER BY id DESC LIMIT 1",
+            (sn,),
+        ).fetchone()
+        if t:
+            c.execute("UPDATE tasks SET status='ack' WHERE id=?", (t["id"],))
+        migrated = 1 if "MIGRATION-DONE" in out else 0
+        rolled_back = "ROLLBACK-DONE" in out
+        if migrated:
+            c.execute(
+                "UPDATE devices SET last_result=?, migrated=1 WHERE sn=?", (out, sn)
+            )
+        elif rolled_back:
+            c.execute(
+                "UPDATE devices SET last_result=?, migrated=0 WHERE sn=?", (out, sn)
+            )
+        else:
+            c.execute("UPDATE devices SET last_result=? WHERE sn=?", (out, sn))
+    return {"ok": True}
+
+
+# ---------- static wizard ----------
+
+@app.get("/", response_class=HTMLResponse)
+def index():
+    f = Path(__file__).parent / "static" / "index.html"
+    return f.read_text()
