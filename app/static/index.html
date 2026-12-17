@@ -601,7 +601,7 @@ function planField(cat,slot,f,v){ const w=_planForm[cat][slot];
 function planDay(cat,slot,d){ const w=_planForm[cat][slot];
   const k = w.days.indexOf(d); k<0 ? w.days.push(d) : w.days.splice(k,1); renderPlanForm(); }
 function planBuild(){
-  const sched = {}, errors = [];
+  const sched = {}, errors = [], warns = [];
   for(const [cat] of PLAN_CATS){
     const slots = _planForm[cat];
     slots.forEach((w,i)=>{
@@ -610,6 +610,8 @@ function planBuild(){
       if(!w.start || !w.end){ errors.push(`${where}: set a start and an end.`); return; }
       if(w.end <= w.start){ errors.push(`${where}: end must be after start — windows can't cross midnight; split it into two windows instead.`); return; }
       if(!w.days.length){ errors.push(`${where}: pick at least one day.`); return; }
+      const [sh,sm] = w.start.split(':').map(Number), [eh,em] = w.end.split(':').map(Number);
+      if (eh*60+em - (sh*60+sm) < 30) warns.push(`${where}: shorter than 30 min — the firmware has been seen to ignore very short windows.`);
     });
     const [a,b] = slots;
     if(a.enabled && b.enabled && a.start && a.end && b.start && b.end
@@ -623,7 +625,7 @@ function planBuild(){
     });
   }
   for(const d in sched) for(const c in sched[d]) sched[d][c].sort((x,y)=> x.start.localeCompare(y.start));
-  return {sched, errors};
+  return {sched, errors, warns};
 }
 function planNormalise(s){
   const out = {};
@@ -712,8 +714,9 @@ async function planSetMode(code){
 }
 async function planSave(){
   $('planErr').textContent = '';
-  const {sched, errors} = planBuild();
+  const {sched, errors, warns} = planBuild();
   if(errors.length){ $('planErr').textContent = errors[0]; return; }
+  if(warns.length && !confirm(warns[0] + '\n\nSave anyway?')) return;
   if(planNormalise(sched) === planNormalise(_planSched)){
     $('planMsg').textContent = 'Nothing changed — the battery already holds this schedule.'; return; }
   $('planMsg').textContent = 'Writing to battery…';

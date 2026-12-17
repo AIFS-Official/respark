@@ -366,6 +366,10 @@ def _schedule_json_to_block(sched):
                     raise HTTPException(400, f"{day}.{cat}[{i}]: bad window {w}")
                 if not (0 <= sh <= 23 and 0 <= sm <= 59 and 0 <= eh <= 23 and 0 <= em <= 59 and 0 <= p <= 100):
                     raise HTTPException(400, f"{day}.{cat}[{i}]: out of range")
+                if (eh, em) <= (sh, sm):
+                    # firmware stores but treats start==end as inactive, and silently
+                    # mishandles other end<=start cases (soak test 12-17) — reject outright
+                    raise HTTPException(400, f"{day}.{cat}[{i}]: end must be after start (windows can't cross midnight)")
                 base = SCHED_CATS[cat] + SCHED_DAYS.index(day) * 4 + i * 2
                 times[base] = _sched_enc(sh, sm)
                 times[base + 1] = _sched_enc(eh, em)
