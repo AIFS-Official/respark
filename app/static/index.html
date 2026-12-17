@@ -295,8 +295,8 @@ footer a{color:var(--ink3)}
 <div class="view" id="v-set"></div>
 <div class="card hidden" id="ctrlbox"><h3>Battery Settings</h3><div id="ctrlBody"></div>
   <div class="row savebar">
-    <button id="saveBtn" class="primary" style="width:auto;margin:0;flex:none" onclick="saveAll()" disabled>Save to battery</button>
-    <span class="muted" id="saveHint" style="font-size:12px;flex:1;margin-left:10px"></span>
+    <button id="saveBtn" class="primary" style="width:100%;margin:0" onclick="saveAll()" disabled>Save to battery</button>
+    <span class="muted" id="saveHint" style="font-size:12px;display:block;width:100%;text-align:center;margin-top:6px"></span>
   </div>
   <p class="muted" id="ctrlMsg">Changes stay on this page until you press Save — nothing is sent to the battery before that.</p></div>
 <div class="view" id="v-don"></div>
@@ -651,11 +651,7 @@ function updateSaveBar(){
   const btn = $('saveBtn'), hint = $('saveHint');
   if(!btn) return;
   btn.disabled = keys.length === 0;
-  if(!keys.length){ hint.textContent = 'Nothing changed yet — move a slider, then Save'; return; }
-  hint.textContent = keys.map(k=>{
-    const def = CTRL_DEFS.find(d=>d.key===k);
-    return (def?def.label:k)+': '+_ctrlCur[k]+'% → '+_pending[k]+'%';
-  }).join(' · ');
+  hint.textContent = keys.length ? keys.length + ' change' + (keys.length>1?'s':'') + ' ready' : 'Nothing changed yet — move a slider, then Save';
 }
 async function saveAll(){
   const keys = Object.keys(_pending);
