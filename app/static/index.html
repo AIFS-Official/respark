@@ -166,12 +166,12 @@ footer a{color:var(--ink3)}
     <button class="gear" aria-label="Menu" aria-expanded="false" onclick="event.stopPropagation();var g=document.getElementById('gmenu');var o=g.classList.toggle('open');this.setAttribute('aria-expanded',o)">&#9881;</button>
     <div class="gmenu" id="gmenu">
       <a href="#" id="m-dash" onclick="return go('dash')">Dashboard</a>
-      <a href="#" id="m-set" onclick="return go('set')">Settings</a>
-      <a href="#" id="m-don" onclick="return go('don')">Donate</a>
       <a href="#" id="m-plan" onclick="return go('plan')">Schedule</a>
+      <a href="#" id="m-set" onclick="return go('set')">Setting</a>
+      <a href="#" id="m-don" onclick="return go('don')">Donation</a>
       <div class="gsep"></div>
       <div class="gwho" id="me"></div>
-      <a href="#" id="logout" onclick="logout();return false">Sign out</a>
+      <a href="#" id="logout" onclick="logout();return false">Log out</a>
     </div>
   </div>
 </header>
