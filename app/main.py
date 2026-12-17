@@ -54,7 +54,8 @@ def init() -> None:
             """
         )
         for col in ("plan TEXT DEFAULT 'free'", "stripe_customer_id TEXT", "stripe_sub_id TEXT",
-                    "verified INTEGER DEFAULT 0", "vcode TEXT", "vemail TEXT"):
+                    "verified INTEGER DEFAULT 0", "vcode TEXT", "vemail TEXT",
+                    "vbad INTEGER DEFAULT 0", "reset_code TEXT", "reset_sent REAL"):
             try:
                 c.execute(f"ALTER TABLE users ADD COLUMN {col}")
             except sqlite3.OperationalError:
@@ -85,6 +86,38 @@ ROLLBACK_TMPL = (
 
 def hashpw(pw: str) -> str:
     return hashlib.sha256(("respark:" + pw).encode()).hexdigest()
+
+
+def hashpw2(pw: str) -> str:
+    salt = secrets.token_bytes(16)
+    h = hashlib.pbkdf2_hmac("sha256", pw.encode(), salt, 200_000)
+    return f"pbkdf2$200000${salt.hex()}${h.hex()}"
+
+
+def checkpw(pw: str, stored: str) -> bool:
+    if stored and stored.startswith("pbkdf2$"):
+        _, it, salt, h = stored.split("$")
+        return secrets.compare_digest(
+            hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), int(it)),
+            bytes.fromhex(h))
+    return hashpw(pw) == stored  # legacy unsalted sha256, upgraded transparently on login
+
+
+_RATE: dict = {}
+
+
+def _client_ip(request: Request) -> str:
+    xff = request.headers.get("x-forwarded-for", "")
+    return xff.split(",")[0].strip() if xff else (request.client.host if request.client else "?")
+
+
+def _rate(key: str, limit: int, window: int, msg: str = "Too many attempts — please wait a moment"):
+    now = time.time()
+    q = _RATE.setdefault(key, [])
+    q[:] = [t for t in q if now - t < window]
+    if len(q) >= limit:
+        raise HTTPException(429, msg)
+    q.append(now)
 
 
 PWFILE = "/var/tmp/mosqsrc/mosquitto/respark.passwd"
@@ -478,16 +511,36 @@ def send_verify_email(email: str, code: str) -> None:
     urllib.request.urlopen(req, timeout=25).read()
 
 
+def send_reset_email(email: str, code: str) -> None:
+    key = _env("RESEND_API_KEY")
+    html = f"""<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:0 auto;padding:32px 20px;color:#E8EEF4;background:#0B0F14;border-radius:14px">
+      <div style="font-size:20px;font-weight:800;margin-bottom:14px">Re<span style="color:#34d399">Spark</span></div>
+      <p style="font-size:15px;line-height:1.7">Someone asked to reset your ReSpark password. Your reset code is <b style="color:#34d399;font-size:18px;letter-spacing:3px">{code}</b></p>
+      <p style="font-size:13px;color:#66788A">Didn't request this? Ignore this email — your password stays as it is.</p>
+    </div>"""
+    data = urllib.parse.urlencode({"from": MAIL_FROM, "to": email,
+                                   "subject": f"Your ReSpark password reset code: {code}", "html": html}).encode()
+    req = urllib.request.Request("https://api.resend.com/emails", data=data, method="POST",
+        headers={"Authorization": "Bearer " + key, "Content-Type": "application/x-www-form-urlencoded",
+                 "User-Agent": "ReSparkApp/1.0 (respark.cloud)"})
+    urllib.request.urlopen(req, timeout=25).read()
+
+
 def issue_code(c: sqlite3.Connection, uid: int, email: str) -> str:
     code = f"{secrets.randbelow(10**6):06d}"
-    c.execute("UPDATE users SET vcode=? WHERE id=?", (code, uid))
-    send_verify_email(email, code)
+    c.execute("UPDATE users SET vcode=?, vbad=0 WHERE id=?", (code, uid))
+    try:
+        send_verify_email(email, code)
+    except Exception:
+        raise HTTPException(502, "Couldn't send the email right now — please try again in a minute")
     return code
 
 
 @app.post("/api/verify-send")
 def verify_send(request: Request):
     u = require_user(request)
+    _rate(f"vsend:{u['id']}", 2, 60, "One code per minute — please wait")
+    _rate(f"vsend-day:{u['id']}", 20, 86400, "Daily email limit reached — try tomorrow")
     if u["verified"]:
         return {"ok": True, "already": True}
     with db() as c:
@@ -507,11 +560,19 @@ def verify(body: VCode, request: Request):
     if u["verified"]:
         return {"ok": True, "already": True}
     code = body.code.strip().lower()
+    _rate(f"vtry:{u['id']}", 12, 600, "Too many tries — wait a moment")
     with db() as c:
         row = c.execute("SELECT vcode FROM users WHERE id=?", (u["id"],)).fetchone()
-        if not row or row["vcode"].lower() != code:
+        if not row or not row["vcode"]:
+            raise HTTPException(400, "No pending code — send a new one first")
+        if row["vcode"].lower() != code:
+            bad = (u["vbad"] if "vbad" in u.keys() and u["vbad"] else 0) + 1
+            if bad >= 6:
+                c.execute("UPDATE users SET vcode=NULL, vbad=0 WHERE id=?", (u["id"],))
+                raise HTTPException(400, "Too many wrong tries — this code expired, send a new one")
+            c.execute("UPDATE users SET vbad=? WHERE id=?", (bad, u["id"]))
             raise HTTPException(400, "Wrong code — use the latest one from your email.")
-        c.execute("UPDATE users SET verified=1, vcode=NULL WHERE id=?", (u["id"],))
+        c.execute("UPDATE users SET verified=1, vcode=NULL, vbad=0 WHERE id=?", (u["id"],))
     return {"ok": True}
 
 
@@ -545,32 +606,82 @@ class Sn(BaseModel):
 
 
 @app.post("/api/register")
-def register(body: Cred):
+def register(body: Cred, request: Request):
     email = body.email.strip().lower()
+    _rate("reg:" + _client_ip(request), 5, 3600, "Too many sign-ups from here — try again in an hour")
     if "@" not in email or len(body.password) < 8:
-        raise HTTPException(422, "invalid email or password<8")
+        raise HTTPException(422, "Please enter a valid email and a password of at least 8 characters")
     with db() as c:
         try:
             c.execute(
                 "INSERT INTO users(email,passhash,created) VALUES(?,?,?)",
-                (email, hashpw(body.password), time.time()),
+                (email, hashpw2(body.password), time.time()),
             )
         except sqlite3.IntegrityError:
-            raise HTTPException(409, "email already registered")
+            raise HTTPException(409, "This email is already registered — try signing in instead")
     return {"ok": True}
 
 
 @app.post("/api/login")
-def login(body: Cred):
+def login(body: Cred, request: Request):
+    _rate("login:" + _client_ip(request), 10, 60, "Too many sign-in attempts — wait a minute")
     with db() as c:
         u = c.execute(
-            "SELECT * FROM users WHERE email=? AND passhash=?",
-            (body.email.strip().lower(), hashpw(body.password)),
+            "SELECT * FROM users WHERE email=?",
+            (body.email.strip().lower(),),
         ).fetchone()
-        if not u:
-            raise HTTPException(401, "wrong email or password")
+        if not u or not checkpw(body.password, u["passhash"]):
+            raise HTTPException(401, "Wrong email or password")
+        if not u["passhash"].startswith("pbkdf2$"):
+            c.execute("UPDATE users SET passhash=? WHERE id=?", (hashpw2(body.password), u["id"]))  # seamless upgrade
         tok = secrets.token_hex(24)
         c.execute("INSERT INTO sessions VALUES(?,?,?)", (tok, u["id"], time.time()))
+    return {"token": tok}
+
+
+class ForgotSend(BaseModel):
+    email: str
+
+
+class ForgotConfirm(BaseModel):
+    email: str
+    code: str
+    new: str
+
+
+@app.post("/api/forgot-send")
+def forgot_send(body: ForgotSend, request: Request):
+    email = body.email.strip().lower()
+    _rate("fpip:" + _client_ip(request), 10, 3600, "Too many resets from here — try again later")
+    code = None
+    with db() as c:
+        u = c.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
+        if u:
+            _rate("fp:" + email, 3, 3600, "Reset emails are limited to 3 per hour")
+            code = f"{secrets.randbelow(10**6):06d}"
+            c.execute("UPDATE users SET reset_code=?, reset_sent=? WHERE id=?", (code, time.time(), u["id"]))
+    if code:
+        try:
+            send_reset_email(email, code)
+        except Exception:
+            raise HTTPException(502, "Couldn't send the email right now — please try again in a minute")
+    return {"ok": True}  # do not reveal whether the account exists
+
+
+@app.post("/api/forgot-confirm")
+def forgot_confirm(body: ForgotConfirm, request: Request):
+    email = body.email.strip().lower()
+    _rate("fpc:" + _client_ip(request), 10, 600, "Too many attempts — wait a moment")
+    if len(body.new) < 8:
+        raise HTTPException(422, "New password must be at least 8 characters")
+    with db() as c:
+        u = c.execute("SELECT id, reset_code FROM users WHERE email=?", (email,)).fetchone()
+        if not u or not u["reset_code"] or u["reset_code"].lower() != body.code.strip().lower():
+            raise HTTPException(400, "Wrong or expired code — request a new one")
+        tok = secrets.token_hex(24)
+        c.execute("UPDATE users SET passhash=?, reset_code=NULL WHERE id=?", (hashpw2(body.new), u["id"]))
+        c.execute("INSERT INTO sessions VALUES(?,?,?)", (tok, u["id"], time.time()))
+        c.execute("DELETE FROM sessions WHERE user_id=? AND token<>?", (u["id"], tok))  # kick other devices
     return {"token": tok}
 
 
@@ -593,11 +704,12 @@ def profile_password(body: PwChange, request: Request):
     u = require_user(request)
     if len(body.new) < 8:
         raise HTTPException(422, "New password must be at least 8 characters")
+    _rate(f"pwchg:{u['id']}", 10, 600, "Too many tries — wait a moment")
     with db() as c:
         row = c.execute("SELECT passhash FROM users WHERE id=?", (u["id"],)).fetchone()
-        if row["passhash"] != hashpw(body.current):
+        if not checkpw(body.current, row["passhash"]):
             raise HTTPException(403, "Current password is wrong")
-        c.execute("UPDATE users SET passhash=? WHERE id=?", (hashpw(body.new), u["id"]))
+        c.execute("UPDATE users SET passhash=? WHERE id=?", (hashpw2(body.new), u["id"]))
     return {"ok": True}
 
 
@@ -612,9 +724,10 @@ def profile_email_send(body: EmailChangeSend, request: Request):
     email = body.new_email.strip().lower()
     if "@" not in email or email.startswith("@") or email.endswith("@"):
         raise HTTPException(422, "That doesn't look like an email address")
+    _rate(f"esend:{u['id']}", 3, 60, "One code per minute — please wait")
     with db() as c:
         row = c.execute("SELECT passhash FROM users WHERE id=?", (u["id"],)).fetchone()
-        if row["passhash"] != hashpw(body.password):
+        if not checkpw(body.password, row["passhash"]):
             raise HTTPException(403, "Password is wrong")
         taken = c.execute("SELECT 1 FROM users WHERE email=? AND id<>?", (email, u["id"])).fetchone()
         if taken:
@@ -650,9 +763,10 @@ class KillAccount(BaseModel):
 @app.delete("/api/profile/account")
 def profile_delete(body: KillAccount, request: Request):
     u = require_user(request)
+    _rate(f"kill:{u['id']}", 5, 600, "Too many tries — wait a moment")
     with db() as c:
         row = c.execute("SELECT passhash FROM users WHERE id=?", (u["id"],)).fetchone()
-        if row["passhash"] != hashpw(body.password):
+        if not checkpw(body.password, row["passhash"]):
             raise HTTPException(403, "Password is wrong")
         c.execute("UPDATE devices SET user_id=NULL WHERE user_id=?", (u["id"],))
         c.execute("DELETE FROM donations WHERE user_id=?", (u["id"],))
@@ -917,6 +1031,16 @@ class Donate(BaseModel):
 def me(request: Request):
     u = require_user(request)
     return {"email": u["email"], "plan": u["plan"] or "free", "verified": bool(u["verified"])}
+
+
+@app.get("/api/version")
+def version():
+    v = "dev"
+    try:
+        v = (Path(__file__).resolve().parent / "VERSION").read_text().strip()
+    except Exception:
+        pass
+    return {"version": v}
 
 
 @app.post("/api/subscribe")
