@@ -1002,8 +1002,6 @@ def _env(name: str, default: str = "") -> str:
 
 STRIPE_SECRET = _env("STRIPE_SECRET_KEY")
 STRIPE_WH = _env("STRIPE_WEBHOOK_SECRET")
-PRICE_M = _env("STRIPE_PRICE_MONTHLY")
-PRICE_Y = _env("STRIPE_PRICE_YEARLY")
 SITE = "https://respark.cloud"
 
 
@@ -1023,9 +1021,6 @@ def stripe_api(path: str, **form) -> dict:
             pass
         raise HTTPException(502, f"stripe: {detail}")
 
-
-class Sub(BaseModel):
-    interval: str  # legacy subscription (kept for existing subs)
 
 class Donate(BaseModel):
     amount: float  # dollars in chosen currency, 1..500, max 2 decimals
@@ -1047,27 +1042,6 @@ def version():
     except Exception:
         pass
     return {"version": v}
-
-
-@app.post("/api/subscribe")
-def subscribe(request: Request, body: Sub):
-    u = require_user(request)
-    price = PRICE_Y if body.interval == "yearly" else PRICE_M
-    if not price or not STRIPE_SECRET:
-        raise HTTPException(503, "subscriptions not configured yet")
-    cust = u["stripe_customer_id"]
-    if not cust:
-        cust = stripe_api("/v1/customers", email=u["email"],
-                          **{"metadata[user_id]": str(u["id"])})["id"]
-        with db() as c:
-            c.execute("UPDATE users SET stripe_customer_id=? WHERE id=?", (cust, u["id"]))
-    sess = stripe_api(
-        "/v1/checkout/sessions", mode="subscription",
-        client_reference_id=str(u["id"]), customer=cust,
-        **{"line_items[0][price]": price, "line_items[0][quantity]": "1",
-           "success_url": SITE + "/?sub=ok", "cancel_url": SITE + "/?sub=cancel",
-           "allow_promotion_codes": "false", "subscription_data[trial_period_days]": "7"})
-    return {"url": sess["url"]}
 
 
 @app.post("/api/donate")
@@ -1099,16 +1073,6 @@ def donate(body: Donate, request: Request):
         c.execute("INSERT INTO donations(user_id, aud_cents, note, created, currency) VALUES(?,?,?,?,?)",
                   (u["id"], cents, body.note[:80], time.time(), cur))
     return {"url": sess["url"]}
-
-
-@app.post("/api/portal")
-def portal(request: Request):
-    u = require_user(request)
-    if not u["stripe_customer_id"]:
-        raise HTTPException(400, "You have no subscription, admin page unavailable")
-    s = stripe_api("/v1/billing_portal/sessions",
-                   customer=u["stripe_customer_id"], return_url=SITE + "/")
-    return {"url": s["url"]}
 
 
 @app.post("/api/stripe/webhook")
