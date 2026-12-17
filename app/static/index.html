@@ -683,7 +683,9 @@ async function planLoad(){
     _planSched = s.schedule || {};
     _planForm = schedToForm(_planSched);
     renderPlanForm();
-    const note = _planMode===3 ? '' : ' The schedule below is what the battery holds right now (it only runs in Manual TOU).';
+    const note = _planMode===3
+      ? (planSummary(_planSched)==='empty' ? ' WARNING: battery is in Manual TOU but holds NO schedule windows — the battery follows nothing right now. Add windows below and Save.' : '')
+      : ' The schedule below is what the battery holds right now (it only runs in Manual TOU).';
     const over = PLAN_CATS.filter(([c])=>_planForm[c]._overflow)
       .map(([c])=>`Battery holds more than two ${CAT_NAME[c]} windows — the form shows the two most-used; saving will replace them.`).join(' ');
     $('planMsg').textContent = `Schedule on battery: ${planSummary(_planSched)}.${note} ${over}`.trim();
@@ -698,8 +700,11 @@ async function planSetMode(code){
     const r = await api('/api/control', {sn:lastSn, key:'mode', value:codeMap[code]});
     if(!r.ok) throw new Error('read-back mismatch: '+r.actual);
     _planMode = code; planRenderMode();
+    if(code === 3 && !_planForm) { _planForm = schedToForm(_planSched || {}); renderPlanForm(); }
     $('planMsg').textContent = code===3
-      ? 'TOU mode enabled (written & verified ✓). The time windows below run on the battery from now on.'
+      ? ((planSummary(_planSched||{})==='empty'
+          ? 'TOU mode ON (written & verified ✓) — but the battery holds NO windows yet: add at least one window below and press Save Schedule.'
+          : 'TOU mode enabled (written & verified ✓). Stored schedule: '+planSummary(_planSched)+' — it runs on the battery from now on.'))
       : 'Schedule off — battery in '+(PLAN_MODES.find(m=>m[0]===code)[1])+' mode ✓';
   }catch(e){ $('planMsg').textContent = 'Mode switch failed: ' + (e.message||e); }
   finally{ uiUnlock(); }
