@@ -386,6 +386,13 @@ footer a{color:var(--ink3)}
     <span class="badge" id="planModeBadge">--</span>
   </div>
   <div class="seg" id="planModeSeg" style="margin:10px 0 4px"></div>
+  <div class="ctrl" id="planExcess" style="display:none">
+    <div class="hd"><b>Excess solar to charge</b><span class="badge"><span id="exVal">--</span>%</span></div>
+    <p class="sub" style="margin:0 0 8px">Semi-Auto's only dial: what share of surplus solar charges the battery — the rest is exported to the grid.</p>
+    <div class="rswrap" id="exWrap" style="--p:100%"><div class="rsui"><div class="rstrack"><div class="rsfill"></div><div class="rsthumb"></div></div></div>
+    <input class="rng rsi" id="exSlider" type="range" min="0" max="100" value="100"
+      oninput="planExcessInput(this.value)" onchange="planExcessCommit(this.value)">
+  </div>
   <div id="planEdit" style="display:none">
     <p class="sub" style="margin:12px 0 2px">Each type runs up to two windows a day. Pick the days a window applies to — the usual "charge 02:00–05:00 every day" is one window, seven ticks.</p>
     <div id="planForm" style="margin-top:10px"></div>
@@ -639,14 +646,38 @@ function planRenderMode(){
   $('planModeSeg').innerHTML = PLAN_MODES.map(([c,name])=>
     `<button class="${c===_planMode?'on':''}" onclick="planSetMode(${c})">${name}</button>`).join('');
   $('planEdit').style.display = _planMode===3 ? '' : 'none';
+  $('planExcess').style.display = _planMode===2 ? '' : 'none';
+}
+let _planExcessCur = null;
+function planFillExcess(){
+  if(_planExcessCur === null) return;
+  $('exVal').textContent = _planExcessCur;
+  $('exSlider').value = _planExcessCur;
+  $('exWrap').style.setProperty('--p', _planExcessCur + '%');
+}
+function planExcessInput(v){
+  $('exVal').textContent = v;
+  $('exWrap').style.setProperty('--p', v + '%');
+}
+async function planExcessCommit(v){
+  if(_planExcessCur === v) return;
+  uiLock('Writing setting to the battery — please wait');
+  try{
+    const r = await api('/api/control', {sn:lastSn, key:'excess', value:+v});
+    if(r.ok){ _planExcessCur = +v; await veilResult('Applied and verified ✓', true); }
+    else { planFillExcess(); await veilResult(`Write not confirmed — expected ${r.expected}, battery said ${r.actual===null?'nothing':r.actual}`, false); }
+  }catch(e){ planFillExcess(); await veilResult('Write failed: ' + (e.message||e), false); }
+  finally{ uiUnlock(); }
 }
 async function planLoad(){
   $('planbox').classList.remove('hidden');
   $('planMsg').textContent = 'Reading schedule from battery…';
   try{
     const d = await api('/api/state?sn='+lastSn, null, 'GET');
-    const mode = (d.holding||[]).find(x=>x.key==='mode');
-    _planMode = mode ? mode.value : 0;
+    const hold = {}; (d.holding||[]).forEach(h=>hold[h.key]=h.value);
+    _planMode = hold.mode || 0;
+    _planExcessCur = hold.excess !== undefined ? hold.excess : null;
+    planFillExcess();
     planRenderMode();
     const s = await api('/api/schedule?sn='+lastSn, null, 'GET');
     _planSched = s.schedule || {};
@@ -702,7 +733,6 @@ const CTRL_DEFS = [
   {key:'max_soc', label:'Max Charge %', min:20, max:100},
   {key:'reserve_on', label:'Grid Reserve Low %', min:0, max:100},
   {key:'reserve_off', label:'Off-grid Reserve %', min:0, max:100},
-  {key:'excess', label:'Excess Export %', min:0, max:100},
 ];
 let _lockN = 0;
 function veilResult(msg, ok){
