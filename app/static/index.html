@@ -338,7 +338,7 @@ async function afterLogin(){
     }
     if(window._vpoll){ clearInterval(window._vpoll); window._vpoll=null; }
     $('vbox').classList.add('hidden');
-    $('me').textContent = me.email; $('logout').textContent = 'Sign out';
+    $('me').textContent = me.email; $('logout').textContent = 'Log out';
     $('claimbox').classList.remove('hidden'); $('devbox').classList.remove('hidden');
     const d = await api('/api/devices', null, 'GET');
     const claimed = d.devices.length > 0;
