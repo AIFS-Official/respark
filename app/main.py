@@ -154,7 +154,8 @@ REG_MAP = {
     32:  ("chg_kwh", 0.01, "kWh", "今日充電"),
     36:  ("export_kwh", 0.01, "kWh", "今日輸出"),
     37:  ("import_kwh", 0.01, "kWh", "今日輸入"),
-    88:  ("soh", 1, "%", "健康度 SoH"),
+    # reg 88 reads 100 always and mirrors reg 89 (chg setpoint) — NOT battery health
+    # (official system does not compute SoH at all)
     89:  ("chg_set", 1, "%", "充電功率設定"),
     141: ("batt_t", 1, "°C", "電池溫度"),
     142: ("inv_t", 1, "°C", "逆變器溫度"),

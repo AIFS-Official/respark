@@ -215,8 +215,8 @@ footer a{color:var(--ink3)}
       <div class="srow"><span class="k">太陽能</span><span class="v sun" id="k_pv">--</span></div>
       <div class="srow"><span class="k">電池功率</span><span class="v" id="k_batt">--</span></div>
       <div class="srow"><span class="k">電網</span><span class="v" id="k_grid">--</span></div>
-      <div class="srow"><span class="k">今日太陽能</span><span class="v dim" id="k_pvday">--</span></div>
-      <div class="srow"><span class="k">健康度 SoH</span><span class="v dim" id="k_soh">--</span></div>
+      <div class="srow"><span class="k">備援電路載重</span><span class="v" id="k_backup">--</span></div>
+      <div class="srow"><span class="k">今日 太陽能／賣電</span><span class="v dim" id="k_day">--</span></div>
     </div>
   </div>
   <details class="more"><summary>更多數據</summary>
@@ -346,7 +346,7 @@ function go(n){ showView(n); return false; }
 document.addEventListener('click', function(){ const g=$('gmenu'); if(g){ g.classList.remove('open'); const b=document.querySelector('.gear'); if(b) b.setAttribute('aria-expanded','false'); } });
 let teleTimer = null, lastSn = null;
 const GROUPS = [
-  [['soc','剩餘電量'],['soh','健康度 SoH'],['mode','運行模式'],['chg_set','充電功率設定']],
+  [['soc','剩餘電量'],['pv_w','太陽能功率'],['mode','運行模式'],['chg_set','充電功率設定']],
   [['chg_ac_w','充電功率 (AC)'],['dis_ac_w','放電功率 (AC)'],['chg_dc_w','充電功率 (DC)'],['dis_dc_w','放電功率 (DC)']],
   [['pv_w','太陽能功率'],['import_w','市電輸入'],['export_w','市電輸出'],['backup_w','備援電路']],
   [['pack_v','電池電壓'],['ac_v','交流電壓'],['hz','市電頻率'],['batt_t','電池溫度'],['inv_t','逆變器溫度']],
@@ -429,8 +429,8 @@ async function startTele(sn, force){
       const ex = parseFloat(byKey.export_w)||0, imp = parseFloat(byKey.import_w)||0;
       $('k_grid').textContent = !d.ts ? '--' : ex>30 ? '賣電 '+ex.toFixed(0)+' W' : imp>30 ? '買電 '+imp.toFixed(0)+' W' : '待機';
       $('k_pv').textContent = d.ts ? (byKey.pv_w||'--') : '--';
-      $('k_pvday').textContent = d.ts ? (byKey.pv_kwh||'--') : '--';
-      $('k_soh').textContent = d.ts ? (byKey.soh||'--') : '--';
+      $('k_backup').textContent = d.ts ? (byKey.backup_w||'--') : '--';
+      $('k_day').textContent = d.ts ? ((byKey.pv_kwh||'--') + '／' + (byKey.export_kwh||'--')) : '--';
       $('telebody').innerHTML = GROUPS.map(g=>g.map(k=>{
         const f = d.fields.find(x=>x.key===k[0]);
         return f ? `<tr><td>${k[1]}</td><td class="v">${f.value}</td></tr>` : '';
