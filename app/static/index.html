@@ -230,9 +230,9 @@ footer a{color:var(--ink3)}
   <button class="txt" style="margin-top:4px" onclick="forgotStart()">Forgot password?</button>
   <div id="forgotbox" style="display:none">
     <p class="sub" id="fbHint" style="margin:8px 0 4px">We'll email you a 6-digit reset code.</p>
-    <input id="fb_code" placeholder="6-digit code" inputmode="numeric" maxlength="6">
-    <input id="fb_pw" type="password" placeholder="New password (8+ chars)" autocomplete="new-password">
-    <input id="fb_pw2" type="password" placeholder="Repeat new password" autocomplete="new-password">
+    <input id="fb_code" placeholder="6-digit code" inputmode="numeric" maxlength="6" style="margin-bottom:10px">
+    <input id="fb_pw" type="password" placeholder="New password (8+ chars)" autocomplete="new-password" style="margin-bottom:10px">
+    <input id="fb_pw2" type="password" placeholder="Repeat new password" autocomplete="new-password" style="margin-bottom:12px">
     <button class="primary" onclick="forgotConfirm()">Set new password</button>
   </div>
   <div id="msg"></div>
