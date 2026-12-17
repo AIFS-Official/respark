@@ -10,6 +10,7 @@ import os
 import re
 import secrets
 import sqlite3
+import struct
 import subprocess
 import time
 from pathlib import Path
@@ -171,7 +172,7 @@ def decode_frames(payload: str) -> dict:
     # MQTT Output payloads carry a 2-byte seq prefix (0x30+seq, 0x02)
     if len(raw) > 4 and raw[0] in range(0x30, 0x3A) and raw[1] == 0x02:
         raw = raw[2:]
-    if len(raw) < 16 or raw[1] != 0x04:
+    if len(raw) < 16 or raw[1] not in (0x03, 0x04):
         return None
     nbytes = raw[14]
     if len(raw) != 15 + nbytes + 2:
@@ -195,19 +196,23 @@ def state(request: Request, sn: str = ""):
         raw = json.loads(f.read_text())
     except Exception:
         raw = {}
-    merged, newest_ts = {}, 0
+    merged, newest_ts, hold, hold_ts = {}, 0, {}, 0
     for topic, val in raw.items():
         parts = topic.split("/")
         if len(parts) < 3 or parts[1] != sn or not isinstance(val, dict):
             continue
         payload = str(val.get("payload", ""))
         p = payload.strip().lower()
-        if not (p.startswith("0104") or (len(p) > 4 and p[:2] in [f"{x:x}" for x in range(0x30, 0x3A)] and p[2:4] == "02" and p[4:8] == "0104")):
+        if not (p.startswith(("0103", "0104")) or (len(p) > 8 and p[:2] in [f"{x:x}" for x in range(0x30, 0x3A)] and p[2:4] == "02" and p[4:8] in ("0103", "0104"))):
             continue
         regs = decode_frames(payload)
         if regs:
-            merged.update(regs)
-            newest_ts = max(newest_ts, val.get("ts", 0))
+            if p.endswith("0103") or "0103" in p[:10]:
+                hold.update(regs)
+                hold_ts = max(hold_ts, val.get("ts", 0))
+            else:
+                merged.update(regs)
+                newest_ts = max(newest_ts, val.get("ts", 0))
     fields = []
     SIGNED = {"pv_w", "batt_t", "inv_t"}
     for reg, (key, scale, unit, label) in REG_MAP.items():
@@ -224,7 +229,90 @@ def state(request: Request, sn: str = ""):
             if unit:
                 show += " " + unit
         fields.append({"key": key, "label": label or key, "value": show})
-    return {"sn": sn, "ts": newest_ts, "regs_seen": len(merged), "fields": fields}
+    HOLD_MAP = {67: ("max_soc", "充電上限", "%"), 105: ("reserve_on", "並網保留下限", "%"),
+                121: ("reserve_off", "離網保留", "%"), 123: ("excess", "餘電輸出", "%")}
+    MODE_TXT = {1: "自動", 2: "半自動", 3: "手動時段"}
+    holding = []
+    for reg, (key, label, unit) in HOLD_MAP.items():
+        if reg in hold:
+            holding.append({"key": key, "label": label, "value": hold[reg], "unit": unit})
+    if 231 in hold:
+        holding.append({"key": "mode", "label": "運行模式", "value": hold[231],
+                        "text": MODE_TXT.get(hold[231], str(hold[231]))})
+    return {"sn": sn, "ts": newest_ts, "regs_seen": len(merged), "fields": fields,
+            "holding": holding, "hold_ts": hold_ts}
+
+
+# ---------- device control (holding-register writes) ----------
+import subprocess
+
+WRITE_MAP = {"max_soc": (67, 0, 100), "reserve_on": (105, 0, 100),
+             "reserve_off": (121, 0, 100), "excess": (123, 0, 100)}
+MODE_CODES = {"auto": 1, "semi": 2, "manual": 3}
+MQTT_PW = os.environ.get("RESPARK_MQTT_PASSWORD", "")
+
+
+def _broker_creds():
+    d = {}
+    try:
+        for line in open(Path(__file__).parent / "broker.ini"):
+            if "=" in line:
+                k, v = line.split("=", 1)
+                d[k.strip()] = v.strip()
+    except Exception:
+        pass
+    return d
+
+
+def _frame06_payload(reg, val, seq=1):
+    body = b"\x01\x06" + bytes(10) + struct.pack("<HH", reg, val)
+    return bytes([0x30 + seq % 10, 0x02]) + body + struct.pack("<H", _crc16(body))
+
+
+@app.post("/api/control")
+async def control(request: Request):
+    u = require_user(request)
+    body = await request.json()
+    sn, key = str(body.get("sn", "")), str(body.get("key", ""))
+    with db() as c:
+        mine = {r["sn"] for r in c.execute("SELECT sn FROM devices WHERE user_id=?", (u["id"],))}
+    if sn not in mine:
+        raise HTTPException(403, "not your device")
+    if key == "mode":
+        reg, val = 231, MODE_CODES.get(str(body.get("value")))
+        if val is None:
+            raise HTTPException(400, "mode must be auto|semi|manual")
+    elif key in WRITE_MAP:
+        reg, lo, hi = WRITE_MAP[key]
+        try:
+            val = int(body.get("value"))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "value must be a number")
+        if not lo <= val <= hi:
+            raise HTTPException(400, f"{key} must be {lo}-{hi}")
+    else:
+        raise HTTPException(400, "unknown setting")
+    B = _broker_creds()
+    if not B:
+        raise HTTPException(503, "broker not configured")
+    import tempfile
+    with tempfile.NamedTemporaryFile(delete=False) as tf:
+        tf.write(_frame06_payload(reg, val))
+        fname = tf.name
+    subprocess.run(["mosquitto_pub", "-h", B["host"], "-p", B["port"],
+                    "-u", B["user"], "-P", B["pass"],
+                    "-t", f"Enertek/{sn}/DataTransmission/Input", "-f", fname],
+                   check=True, timeout=15)
+    time.sleep(2)
+    rb = subprocess.run(
+        [str(Path(__file__).parent / "venv/bin/python"),
+         str(Path(__file__).parent / "mqtt_readback.py"), sn, str(reg)],
+        capture_output=True, text=True, timeout=25)
+    try:
+        actual = int(rb.stdout.strip())
+    except ValueError:
+        actual = None
+    return {"ok": actual == val, "reg": reg, "expected": val, "actual": actual}
 
 
 # ---------- email verification (Resend) ----------

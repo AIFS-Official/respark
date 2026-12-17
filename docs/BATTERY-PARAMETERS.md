@@ -70,9 +70,16 @@
 | **預設值** | 100% |
 | **含義** | 限制市電充電的最高 SOC |
 
-### 3. Reserve Limit（reserve_on_grid_pct / reserve_off_grid_pct）— ❌ 未確認寄存器位址
-
-> **狀態：** 參數存在（安裝手冊記載），但 **寄存器位址未知**，不可用於控制。
+### 3. Reserve Limit
+- **寫入映射（holding 區，fn06/fn16，經 DataTransmission/Input）**：
+  - `REG_MODE=231`：auto=1 / semi=2 / manual-TOU=3（本機現值 3）
+  - `REG_MAX_SOC=67`：充電上限 %（本機 100）
+  - `REG_RESERVE_ON=105`：並網時放電保留下限 %（本機 3）
+  - `REG_RESERVE_BLOCK=120-123`：整塊 [常數100, reserve_off %, 常數2, excess %]（本機 [100,5,2,100]；常數與社群抓包一致）
+  - `REG_SCHEDULE=126-230`（105 個）：每週 TOU 時段表＝84 時間(每格 min<<8|hour) + 21 功率(每格 win1|win2<<8)；類別偏移 grid_charge=0 / pv_charge=28 / discharge=56，每週日 4 格（2 視窗×起訖）；本機全空
+- **讀取**：fn03 同框架（社群 `read_config()` 逐塊讀；本機 bridge 週期掃描 0-127/128-254 已驗證 CRC 全過）
+- **寫入 frame**：`01 06 + devsn(10z) + <HH(reg,val) + crc16LE`，MQTT payload 前綴 `30<seq> 02`；只寫 allowlist {67,105,123,231}+block{120x4,126x105}（社群 safety rule，照單執行）
+- **驗證方式**：寫後發 fn03 單讀同 reg 比對（社群 read() 模式）
 
 | 屬性 | 值 |
 |---|---|

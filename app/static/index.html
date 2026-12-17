@@ -187,6 +187,7 @@ footer a{color:var(--ink3)}
 
 <div class="view" id="v-dash"></div>
 <div class="view" id="v-set"></div>
+<div class="card hidden" id="ctrlbox"><h3>電池設定</h3><div id="ctrlBody"></div><p class="muted" id="ctrlMsg">設定會直接寫入電池（1-2 秒內生效並自動回讀驗證）。</p></div>
 <div class="view" id="v-don"></div>
 <footer>
   <a href="/legal/terms">條款</a> · <a href="/legal/privacy">隱私</a> · <a href="/legal/donations">捐款說明</a> · support@respark.cc
@@ -283,7 +284,7 @@ async function claim(){ busy(1); try{ await api('/api/claim',{sn:$('sn').value.t
 let VIEW = null, allMigFlag = false;
 function mountViews(){
   $('v-dash').append($('telebox'));
-  $('v-set').append($('auth'), $('vbox'), $('claimbox'), $('devbox'));
+  $('v-set').append($('auth'), $('vbox'), $('claimbox'), $('devbox'), $('ctrlbox'));
   $('v-don').append($('subbox'));
   showView('set');
 }
@@ -306,6 +307,52 @@ const GROUPS = [
   [['pack_v','電池電壓'],['ac_v','交流電壓'],['hz','市電頻率'],['batt_t','電池溫度'],['inv_t','逆變器溫度']],
   [['pv_kwh','今日太陽能'],['chg_kwh','今日充電'],['dis_kwh','今日放電'],['import_kwh','今日輸入'],['export_kwh','今日輸出']],
 ];
+const CTRL_DEFS = [
+  {key:'mode', label:'運行模式', type:'mode', opts:[['auto','自動'],['semi','半自動'],['manual','手動時段(TOU)']]},
+  {key:'max_soc', label:'充電上限 %', min:20, max:100},
+  {key:'reserve_on', label:'並網保留下限 %', min:0, max:100},
+  {key:'reserve_off', label:'離網保留 %', min:0, max:100},
+  {key:'excess', label:'餘電輸出 %', min:0, max:100},
+];
+let _ctrlEdited = 0, _ctrlLast = '';
+function renderCtrl(d){
+  if(!d.holding || !d.holding.length) return;
+  $('ctrlbox').classList.remove('hidden');
+  const cur = {}; d.holding.forEach(h=>cur[h.key]=h.value);
+  const sig = JSON.stringify(cur);
+  if(sig===_ctrlLast && Date.now()-_ctrlEdited<20000) return;
+  _ctrlLast = sig;
+  if(Date.now()-_ctrlEdited<5000) return; // user is adjusting
+  let h = '';
+  for(const def of CTRL_DEFS){
+    const v = cur[def.key];
+    if(v===undefined) continue;
+    if(def.type==='mode'){
+      h += `<p><b>${def.label}</b>（現值：${(d.holding.find(x=>x.key==='mode')||{}).text||v}）</p><p>`;
+      for(const [code,name] of def.opts)
+        h += `<button class="btn sm" style="margin-right:6px" onclick="saveCtrl('mode','${code}')">${name}</button>`;
+      h += `</p>`;
+    } else {
+      h += `<p><b>${def.label}</b> <span id="cv_${def.key}">${v}</span>%</p>
+      <p><input type="range" min="${def.min}" max="${def.max}" value="${v}" style="width:100%"
+        oninput="_ctrlEdited=Date.now();$('cv_${def.key}').textContent=this.value"
+        onchange="saveCtrl('${def.key}',this.value)"></p>`;
+    }
+  }
+  $('ctrlBody').innerHTML = h;
+}
+async function saveCtrl(key, value){
+  if(!lastSn) return;
+  _ctrlEdited = Date.now();
+  $('ctrlMsg').textContent = '寫入中…';
+  try{
+    const r = await api('/api/control', {sn:lastSn, key, value});
+    $('ctrlMsg').textContent = r.ok
+      ? `已生效並回讀驗證 ✓（寄存器 ${r.reg} = ${r.actual}）`
+      : `寫入未確認：期望 ${r.expected}，回讀 ${r.actual===null?'無回應':r.actual}`;
+  }catch(e){ $('ctrlMsg').textContent = '寫入失敗：' + (e.message||e); }
+}
+
 async function startTele(sn, force){
   lastSn = sn;
   $('telebox').classList.remove('hidden');
@@ -338,6 +385,7 @@ async function startTele(sn, force){
         return f ? `<tr><td>${k[1]}</td><td class="v">${f.value}</td></tr>` : '';
       }).join('')).join('');
       if(!d.fields.length) $('telebody').innerHTML = '<tr><td class="small">等待電池回報寄存器數據——搬移後第一个回報週期内會出現。</td></tr>';
+      renderCtrl(d);
     }catch(e){}
   };
   pull(); teleTimer = setInterval(pull, 30000);
