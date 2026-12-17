@@ -985,7 +985,8 @@ def app_icon(name: str):
     if name not in {"icon-192", "icon-512", "apple-touch-icon", "respark-icon-180", "respark-icon-192", "respark-icon-512"}:
         raise HTTPException(status_code=404)
     return FileResponse(Path(__file__).parent / "static" / f"{name}.png",
-                        media_type="image/png")
+                        media_type="image/png",
+                        headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/legal/{page}", response_class=HTMLResponse)
