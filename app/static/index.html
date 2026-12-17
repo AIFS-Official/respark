@@ -122,6 +122,10 @@ input.rng::-webkit-slider-thumb:active{cursor:grabbing;box-shadow:0 0 18px rgba(
 input.rng::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#EAF6F1;border:3px solid var(--g1);box-shadow:0 0 12px rgba(52,211,153,.45)}
 .ctrl input[type=password],.ctrl input[type=email],.ctrl input[type=text]{width:100%;box-sizing:border-box;background:#101720;border:1px solid var(--line);border-radius:9px;color:var(--ink);padding:10px 12px;font-size:13px}
 .ctrl input:focus{outline:none;border-color:var(--g1)}
+#lockveil{display:none;position:fixed;inset:0;background:rgba(7,11,16,.78);backdrop-filter:blur(2px);z-index:999;align-items:center;justify-content:center}
+.lockbox{display:flex;flex-direction:column;align-items:center;gap:14px;color:var(--ink);font-size:14px}
+.lockspin{width:38px;height:38px;border-radius:50%;border:3px solid #1F2A38;border-top-color:var(--g1);animation:lockspin .8s linear infinite}
+@keyframes lockspin{to{transform:rotate(360deg)}}
 .savebar{position:sticky;bottom:0;align-items:center;margin-top:12px;padding:10px 0;background:linear-gradient(180deg,rgba(15,23,32,0) 0%,#0F1720 28%);z-index:4}
 #detailsbox h2{position:sticky;top:0;background:#0F1720;z-index:3;padding:6px 0;margin-bottom:6px}
 button.warn{background:#7F1D1D;border:1px solid #B91C1C;color:#FECACA}
@@ -342,6 +346,7 @@ footer a{color:var(--ink3)}
     <p class="muted" id="planMsg" style="margin:10px 0 0">Saving writes directly to the battery and verifies by read-back.</p>
   </div>
 </div>
+<div id="lockveil"><div class="lockbox"><div class="lockspin"></div><div id="lockMsg">Writing to battery…</div></div></div>
 <footer>
   <a href="/legal/help">Help</a> · <a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <a href="/legal/donations">Donation notes</a> · support@respark.cc
 </footer>
@@ -526,6 +531,7 @@ async function planLoad(){
 async function planSetMode(code){
   if(code === _planMode) return;
   $('planMsg').textContent = 'Writing mode…';
+  uiLock('Switching operating mode on the battery — please wait');
   try{
     const codeMap = {1:'auto',2:'semi',3:'manual'};
     const r = await api('/api/control', {sn:lastSn, key:'mode', value:codeMap[code]});
@@ -535,6 +541,7 @@ async function planSetMode(code){
       ? 'TOU mode enabled (written & verified ✓)'
       : 'Schedule off — battery in '+(PLAN_MODES.find(m=>m[0]===code)[1])+' mode ✓';
   }catch(e){ $('planMsg').textContent = 'Mode switch failed: ' + (e.message||e); }
+  finally{ uiUnlock(); }
 }
 function planCat(btn){
   document.querySelectorAll('.planCat').forEach(b=>b.classList.remove('on'));
@@ -560,12 +567,14 @@ async function planSave(){
     if(!Object.keys(sched[d]).length) delete sched[d];
   }
   $('planMsg').textContent = 'Writing to battery…';
+  uiLock('Writing schedule to the battery — please wait');
   try{
     const r = await api('/api/schedule', {sn:lastSn, schedule:sched});
     if(!r.ok) throw new Error('Read-back mismatch, retry (registers '+r.mismatch.join(',')+')');
     _planSched = sched; renderPlanRows();
     $('planMsg').textContent = 'Schedule written to battery and verified ✓';
   }catch(e){ $('planMsg').textContent = 'Save failed: ' + (e.message||e); }
+  finally{ uiUnlock(); }
 }
 document.addEventListener('click', function(){ const g=$('gmenu'); if(g){ g.classList.remove('open'); const b=document.querySelector('.gear'); if(b) b.setAttribute('aria-expanded','false'); } });
 let teleTimer = null, lastSn = null;
@@ -582,6 +591,9 @@ const CTRL_DEFS = [
   {key:'reserve_off', label:'Off-grid Reserve %', min:0, max:100},
   {key:'excess', label:'Excess Export %', min:0, max:100},
 ];
+let _lockN = 0;
+function uiLock(msg){ _lockN++; $('lockMsg').textContent = msg || 'Writing to battery…'; $('lockveil').style.display='flex'; }
+function uiUnlock(){ _lockN = Math.max(0, _lockN-1); if(!_lockN) $('lockveil').style.display='none'; }
 let _ctrlEdited = 0, _ctrlLast = '', _localHold = {}, _pending = {}, _ctrlCur = {};
 function sliderPct(def, v){ return Math.round((v - def.min) / (def.max - def.min) * 100); }
 function renderCtrl(d){
@@ -639,7 +651,9 @@ async function saveAll(){
   const keys = Object.keys(_pending);
   if(!keys.length || !lastSn) return;
   $('saveBtn').disabled = true; $('ctrlMsg').textContent = 'Saving '+keys.length+' change(s) to the battery…';
+  uiLock('Saving '+keys.length+' change(s) to the battery — please wait');
   const fails = [];
+  try{
   for(const k of keys){
     const v = _pending[k];
     try{
@@ -648,6 +662,7 @@ async function saveAll(){
       else fails.push(k+' (expected '+r.expected+', read back '+(r.actual===null?'no response':r.actual)+')');
     }catch(e){ fails.push(k+' ('+(e.message||e)+')'); }
   }
+  } finally { uiUnlock(); }
   _ctrlEdited = Date.now();
   if(!fails.length) $('ctrlMsg').textContent = 'Saved ✓ '+keys.length+' setting(s) written and verified by read-back.';
   else $('ctrlMsg').textContent = 'Some writes failed: '+fails.join('; ')+' — you can retry.';
