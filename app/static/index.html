@@ -120,6 +120,9 @@ input.rng::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22
   background:#EAF6F1;border:3px solid var(--g1);box-shadow:0 0 12px rgba(52,211,153,.45);cursor:grab}
 input.rng::-webkit-slider-thumb:active{cursor:grabbing;box-shadow:0 0 18px rgba(52,211,153,.8)}
 input.rng::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#EAF6F1;border:3px solid var(--g1);box-shadow:0 0 12px rgba(52,211,153,.45)}
+.ctrl input[type=password],.ctrl input[type=email],.ctrl input[type=text]{width:100%;box-sizing:border-box;background:#101720;border:1px solid var(--line);border-radius:9px;color:var(--ink);padding:10px 12px;font-size:13px}
+.ctrl input:focus{outline:none;border-color:var(--g1)}
+button.warn{background:#7F1D1D;border:1px solid #B91C1C;color:#FECACA}
 table.tele{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
 table.tele th{font-size:11px;color:var(--ink3);text-align:left;font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line)}
 table.tele td{padding:7px 6px;border-bottom:1px solid #16202c;font-family:ui-monospace,Menlo,monospace;font-size:12px}
@@ -173,6 +176,7 @@ footer a{color:var(--ink3)}
       <a href="#" id="m-plan" onclick="return go('plan')">Schedule</a>
       <a href="#" id="m-set" onclick="return go('set')">Setting</a>
       <a href="#" id="m-don" onclick="return go('don')">Donation</a>
+      <a href="#" id="m-profile" onclick="return go('profile')">Profile</a>
       <div class="gsep"></div>
       <div class="gwho" id="me"></div>
       <a href="#" id="logout" onclick="logout();return false">Log out</a>
@@ -266,6 +270,43 @@ footer a{color:var(--ink3)}
 <div class="view" id="v-don"></div>
 <div class="view" id="v-plan"></div>
 <div class="view" id="v-details"></div>
+<div class="view" id="v-profile"></div>
+<div class="card hidden" id="profilebox">
+  <h2>Profile</h2>
+  <div class="row" style="justify-content:space-between;align-items:center;margin:12px 0 4px">
+    <div><b id="pf_email">--</b><p class="sub" style="margin:2px 0 0">Signed-in account</p></div>
+    <span class="badge" id="pf_badge">--</span>
+  </div>
+
+  <div class="ctrl"><div class="hd"><b>Change Password</b></div>
+    <input type="password" id="pw_cur" placeholder="Current password" autocomplete="current-password">
+    <div class="row" style="gap:8px;margin-top:8px">
+      <input type="password" id="pw_new" placeholder="New password (8+ chars)" autocomplete="new-password" style="flex:1">
+      <input type="password" id="pw_new2" placeholder="Repeat new" autocomplete="new-password" style="flex:1">
+    </div>
+    <button class="primary" style="margin-top:10px" onclick="pfPw()">Update password</button>
+    <p class="muted" id="pwMsg" style="margin:8px 0 0"></p>
+  </div>
+
+  <div class="ctrl"><div class="hd"><b>Change Email</b></div>
+    <input type="email" id="em_new" placeholder="New email address" autocomplete="email">
+    <input type="password" id="em_pw" placeholder="Current password" autocomplete="current-password" style="margin-top:8px">
+    <button class="primary" style="margin-top:10px" onclick="pfEmailSend()">Send verification code</button>
+    <div id="emCodeRow" style="display:none;gap:8px;margin-top:8px" class="row">
+      <input id="em_code" placeholder="6-digit code" inputmode="numeric" maxlength="6" style="flex:1">
+      <button class="primary" style="margin-top:0" onclick="pfEmailConfirm()">Confirm</button>
+    </div>
+    <p class="muted" id="emMsg" style="margin:8px 0 0"></p>
+  </div>
+
+  <div class="ctrl" style="border-color:#7F1D1D">
+    <div class="hd"><b style="color:#F87171">Danger Zone</b></div>
+    <p class="sub" style="margin:0 0 8px">Deleting your account removes it forever and unbinds your devices — the battery stays on ReSpark and can be re-bound by any account later.</p>
+    <input type="password" id="del_pw" placeholder="Confirm with your password" autocomplete="current-password">
+    <button id="delBtn" style="margin-top:10px;background:#7F1D1D;border:1px solid #B91C1C;color:#FECACA" class="primary" onclick="pfDel()">Delete account</button>
+    <p class="muted" id="delMsg" style="margin:8px 0 0"></p>
+  </div>
+</div>
 <div class="card hidden" id="planbox">
   <h2>Schedule</h2>
   <div class="row" style="justify-content:space-between;align-items:center;margin:12px 0 2px">
@@ -344,6 +385,7 @@ async function afterLogin(){
     if(window._vpoll){ clearInterval(window._vpoll); window._vpoll=null; }
     $('vbox').classList.add('hidden');
     $('me').textContent = me.email; $('logout').textContent = 'Log out';
+    _myEmail = me.email; _myVerified = !!me.verified;
     $('claimbox').classList.remove('hidden'); $('devbox').classList.remove('hidden');
     const d = await api('/api/devices', null, 'GET');
     const claimed = d.devices.length > 0;
@@ -384,18 +426,19 @@ function mountViews(){
   $('v-don').append($('subbox'));
   $('v-plan').append($('planbox'));
   $('v-details').append($('detailsbox'));
+  $('v-profile').append($('profilebox'));
   showView('set');
 }
 function showView(n){
   VIEW = n;
-  for(const v of ['dash','set','don','plan','details']){
+  for(const v of ['dash','set','don','plan','details','profile']){
     $('v-'+v).classList.toggle('on', v===n);
     const mi = document.getElementById('m-'+v);
     if(mi) mi.classList.toggle('on', v===n);
   }
   $('gmenu').classList.remove('open');
 }
-function go(n){ showView(n); if(n==='plan' && lastSn) planLoad(); return false; }
+function go(n){ showView(n); if(n==='plan' && lastSn) planLoad(); if(n==='profile') profileRender(); return false; }
 
 const PLAN_DAYS = [['mon','Mon'],['tue','Tue'],['wed','Wed'],['thu','Thu'],['fri','Fri'],['sat','Sat'],['sun','Sun']];
 let _planSched = {}, _planCat = 'discharge';
@@ -552,6 +595,64 @@ async function saveCtrl(key, value){
       ? `Applied and verified ✓ (register ${r.reg} = ${r.actual})`
       : `Write not confirmed: expected ${r.expected}, read back ${r.actual===null?'No response':r.actual}`;
   }catch(e){ delete _localHold[key]; $('ctrlMsg').textContent = 'Write failed: ' + (e.message||e); }
+}
+
+let _myEmail='', _myVerified=false, _delArmed=0;
+function profileRender(){
+  $('profilebox').classList.remove('hidden');
+  $('pf_email').textContent = _myEmail;
+  const b=$('pf_badge');
+  b.textContent = _myVerified ? 'Verified' : 'Not verified';
+  b.style.color = _myVerified ? 'var(--g1)' : '#FBBF24';
+  b.style.borderColor = _myVerified ? 'rgba(52,211,153,.3)' : 'rgba(251,191,36,.4)';
+  b.style.background = _myVerified ? 'rgba(52,211,153,.12)' : 'rgba(251,191,36,.1)';
+}
+async function pfPw(){
+  const cur=$('pw_cur').value, nw=$('pw_new').value, nw2=$('pw_new2').value;
+  $('pwMsg').textContent='';
+  if(nw.length<8){ $('pwMsg').textContent='New password must be at least 8 characters'; return; }
+  if(nw!==nw2){ $('pwMsg').textContent='New passwords do not match'; return; }
+  try{
+    await api('/api/profile/password',{current:cur,new:nw});
+    $('pw_cur').value=$('pw_new').value=$('pw_new2').value='';
+    $('pwMsg').textContent='Password updated ✓';
+  }catch(e){ $('pwMsg').textContent=e.message; }
+}
+async function pfEmailSend(){
+  const em=$('em_new').value, pw=$('em_pw').value;
+  $('emMsg').textContent='';
+  if(!em){ $('emMsg').textContent='Enter a new email first'; return; }
+  try{
+    $('emMsg').textContent='Sending code…';
+    await api('/api/profile/email-send',{new_email:em,password:pw});
+    $('emCodeRow').style.display='flex';
+    $('emMsg').textContent='Code sent to '+em+' — enter it below to finish.';
+  }catch(e){ $('emMsg').textContent=e.message; }
+}
+async function pfEmailConfirm(){
+  try{
+    const r = await api('/api/profile/email-confirm',{code:$('em_code').value});
+    _myEmail = r.email; $('emCodeRow').style.display='none';
+    $('em_new').value=$('em_pw').value=$('em_code').value='';
+    $('emMsg').textContent='Email changed to '+r.email+' ✓';
+    $('me').textContent = r.email; profileRender();
+  }catch(e){ $('emMsg').textContent=e.message; }
+}
+async function pfDel(){
+  const pw=$('del_pw').value;
+  if(!pw){ $('delMsg').textContent='Type your password to confirm'; return; }
+  if(!_delArmed){
+    _delArmed=1;
+    $('delBtn').textContent='Really delete? Click again';
+    $('delMsg').textContent='This cannot be undone.';
+    setTimeout(()=>{ _delArmed=0; $('delBtn').textContent='Delete account'; },5000);
+    return;
+  }
+  try{
+    await api('/api/profile/account',{password:pw},'DELETE');
+    $('delMsg').textContent='Account deleted. Goodbye!';
+    setTimeout(logout, 800);
+  }catch(e){ _delArmed=0; $('delBtn').textContent='Delete account'; $('delMsg').textContent=e.message; }
 }
 
 async function startTele(sn, force){

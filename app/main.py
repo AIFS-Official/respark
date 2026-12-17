@@ -54,7 +54,7 @@ def init() -> None:
             """
         )
         for col in ("plan TEXT DEFAULT 'free'", "stripe_customer_id TEXT", "stripe_sub_id TEXT",
-                    "verified INTEGER DEFAULT 0", "vcode TEXT"):
+                    "verified INTEGER DEFAULT 0", "vcode TEXT", "vemail TEXT"):
             try:
                 c.execute(f"ALTER TABLE users ADD COLUMN {col}")
             except sqlite3.OperationalError:
@@ -580,6 +580,84 @@ def verify_issue(request: Request):
     u = require_user(request)
     with db() as c:
         code = issue_code(c, u["id"], u["email"])
+    return {"ok": True}
+
+
+class PwChange(BaseModel):
+    current: str
+    new: str
+
+
+@app.post("/api/profile/password")
+def profile_password(body: PwChange, request: Request):
+    u = require_user(request)
+    if len(body.new) < 8:
+        raise HTTPException(422, "New password must be at least 8 characters")
+    with db() as c:
+        row = c.execute("SELECT passhash FROM users WHERE id=?", (u["id"],)).fetchone()
+        if row["passhash"] != hashpw(body.current):
+            raise HTTPException(403, "Current password is wrong")
+        c.execute("UPDATE users SET passhash=? WHERE id=?", (hashpw(body.new), u["id"]))
+    return {"ok": True}
+
+
+class EmailChangeSend(BaseModel):
+    new_email: str
+    password: str
+
+
+@app.post("/api/profile/email-send")
+def profile_email_send(body: EmailChangeSend, request: Request):
+    u = require_user(request)
+    email = body.new_email.strip().lower()
+    if "@" not in email or email.startswith("@") or email.endswith("@"):
+        raise HTTPException(422, "That doesn't look like an email address")
+    with db() as c:
+        row = c.execute("SELECT passhash FROM users WHERE id=?", (u["id"],)).fetchone()
+        if row["passhash"] != hashpw(body.password):
+            raise HTTPException(403, "Password is wrong")
+        taken = c.execute("SELECT 1 FROM users WHERE email=? AND id<>?", (email, u["id"])).fetchone()
+        if taken:
+            raise HTTPException(409, "That email is already used by another account")
+        code = f"{secrets.randbelow(10**6):06d}"
+        c.execute("UPDATE users SET vcode=?, vemail=?, verified=0 WHERE id=?", (code, email, u["id"]))
+    send_verify_email(email, code)
+    return {"ok": True}
+
+
+class EmailChangeConfirm(BaseModel):
+    code: str
+
+
+@app.post("/api/profile/email-confirm")
+def profile_email_confirm(body: EmailChangeConfirm, request: Request):
+    u = require_user(request)
+    with db() as c:
+        row = c.execute("SELECT vcode, vemail FROM users WHERE id=?", (u["id"],)).fetchone()
+        if not row["vcode"] or not row["vemail"]:
+            raise HTTPException(400, "No email change in progress — start a new one")
+        if row["vcode"].lower() != body.code.strip().lower():
+            raise HTTPException(400, "Wrong code — use the latest one from your email.")
+        c.execute("UPDATE users SET email=?, verified=1, vcode=NULL, vemail=NULL WHERE id=?",
+                  (row["vemail"], u["id"]))
+    return {"ok": True, "email": row["vemail"]}
+
+
+class KillAccount(BaseModel):
+    password: str
+
+
+@app.delete("/api/profile/account")
+def profile_delete(body: KillAccount, request: Request):
+    u = require_user(request)
+    with db() as c:
+        row = c.execute("SELECT passhash FROM users WHERE id=?", (u["id"],)).fetchone()
+        if row["passhash"] != hashpw(body.password):
+            raise HTTPException(403, "Password is wrong")
+        c.execute("UPDATE devices SET user_id=NULL WHERE user_id=?", (u["id"],))
+        c.execute("DELETE FROM donations WHERE user_id=?", (u["id"],))
+        c.execute("DELETE FROM sessions WHERE user_id=?", (u["id"],))
+        c.execute("DELETE FROM users WHERE id=?", (u["id"],))
     return {"ok": True}
 
 
