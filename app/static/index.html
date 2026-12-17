@@ -517,7 +517,7 @@ function renderCtrl(d){
     } else {
       h += `<div class="ctrl"><div class="hd"><b>${def.label}</b><span class="badge"><span id="cv_${def.key}">${v}</span>%</span></div>
         <input class="rng" type="range" min="${def.min}" max="${def.max}" value="${v}" style="--p:${sliderPct(def,v)}%"
-          oninput="_ctrlEdited=Date.now();this.style.setProperty('--p',sliderPct(${JSON.stringify(def)},this.value)+'%');$('cv_${def.key}').textContent=this.value"
+          oninput="_ctrlEdited=Date.now();this.style.setProperty('--p',Math.round((this.value-this.min)/(this.max-this.min)*100)+'%');$('cv_${def.key}').textContent=this.value"
           onchange="_localHold['${def.key}']=+this.value;saveCtrl('${def.key}',this.value)"></div>`;
     }
   }
@@ -526,14 +526,15 @@ function renderCtrl(d){
 async function saveCtrl(key, value){
   if(!lastSn) return;
   _ctrlEdited = Date.now();
+  _localHold[key] = key==='mode' ? {auto:1,semi:2,manual:3}[value] : +value;  // optimistic: pin UI now
   $('ctrlMsg').textContent = 'Writing…';
   try{
     const r = await api('/api/control', {sn:lastSn, key, value});
-    if(r.ok){ _localHold[key] = key==='mode' ? r.expected : +value; }   // hold until battery confirms
+    if(!r.ok) delete _localHold[key];   // battery disagreed — show truth
     $('ctrlMsg').textContent = r.ok
       ? `Applied and verified ✓ (register ${r.reg} = ${r.actual})`
       : `Write not confirmed: expected ${r.expected}, read back ${r.actual===null?'No response':r.actual}`;
-  }catch(e){ $('ctrlMsg').textContent = 'Write failed: ' + (e.message||e); }
+  }catch(e){ delete _localHold[key]; $('ctrlMsg').textContent = 'Write failed: ' + (e.message||e); }
 }
 
 async function startTele(sn, force){
