@@ -264,9 +264,10 @@ footer a{color:var(--ink3)}
 <div class="card hidden" id="planbox">
   <h2>Schedule</h2>
   <div class="row" style="justify-content:space-between;align-items:center;margin:12px 0 2px">
-    <div><b>Enable time-of-use schedule</b><p class="sub" style="margin:2px 0 0">Turn this off on a flat tariff (off = automatic mode, no time-based charge/discharge).</p></div>
-    <label class="switch"><input type="checkbox" id="planOn" onchange="planToggle(this)"><span class="sl"></span></label>
+    <div><b>Operating Mode</b><p class="sub" style="margin:2px 0 0">Auto / Semi-Auto suit flat tariffs — no schedule needed. Manual TOU runs the time slots below.</p></div>
+    <span class="badge" id="planModeBadge">--</span>
   </div>
+  <div class="seg" id="planModeSeg" style="margin:10px 0 4px"></div>
   <div id="planEdit" style="display:none">
     <div class="row" style="gap:8px;margin:14px 0 6px;flex-wrap:wrap">
       <button class="sec planCat on" data-cat="discharge" style="margin-top:0" onclick="planCat(this)">Discharge</button>
@@ -391,7 +392,7 @@ function showView(n){
 function go(n){ showView(n); if(n==='plan' && lastSn) planLoad(); return false; }
 
 const PLAN_DAYS = [['mon','Mon'],['tue','Tue'],['wed','Wed'],['thu','Thu'],['fri','Fri'],['sat','Sat'],['sun','Sun']];
-let _planSched = {}, _planCat = 'discharge', _planOn = false;
+let _planSched = {}, _planCat = 'discharge';
 function planTimeOpts(sel){
   let h = `<option value="">—</option>`;
   for(let hh=0; hh<24; hh++) for(const mm of ['00','30'])
@@ -416,30 +417,41 @@ function renderPlanRows(){
   }
   $('planRows').innerHTML = h + '</table>';
 }
+const PLAN_MODES = [[1,'Auto'],[2,'Semi-Auto'],[3,'Manual TOU']];
+let _planMode = 0;
+function planRenderMode(){
+  const badge = {1:'Auto',2:'Semi-Auto',3:'Manual TOU'}[_planMode] || '--';
+  $('planModeBadge').textContent = badge;
+  $('planModeSeg').innerHTML = PLAN_MODES.map(([c,name])=>
+    `<button class="${c===_planMode?'on':''}" onclick="planSetMode(${c})">${name}</button>`).join('');
+  $('planEdit').style.display = _planMode===3 ? '' : 'none';
+}
 async function planLoad(){
   $('planbox').classList.remove('hidden');
   $('planMsg').textContent = 'Reading schedule from battery…';
   try{
     const d = await api('/api/state?sn='+lastSn, null, 'GET');
     const mode = (d.holding||[]).find(x=>x.key==='mode');
-    _planOn = mode && mode.value===3;
-    $('planOn').checked = _planOn;
-    $('planEdit').style.display = _planOn ? '' : 'none';
+    _planMode = mode ? mode.value : 0;
+    planRenderMode();
     const s = await api('/api/schedule?sn='+lastSn, null, 'GET');
     _planSched = s.schedule || {};
     $('planMsg').textContent = 'Schedule loaded from battery.';
   }catch(e){ $('planMsg').textContent = 'Load failed: ' + (e.message||e); _planSched = {}; }
   renderPlanRows();
 }
-async function planToggle(cb){
+async function planSetMode(code){
+  if(code === _planMode) return;
   $('planMsg').textContent = 'Writing mode…';
   try{
-    const r = await api('/api/control', {sn:lastSn, key:'mode', value: cb.checked?'manual':'auto'});
-    if(!r.ok) throw new Error('Read-back mismatch: '+r.actual);
-    _planOn = cb.checked;
-    $('planEdit').style.display = _planOn ? '' : 'none';
-    $('planMsg').textContent = _planOn ? 'TOU mode enabled (written & verified ✓)' : 'Schedule off — battery back to automatic mode ✓';
-  }catch(e){ cb.checked = !_planOn; $('planMsg').textContent = 'Mode switch failed: ' + (e.message||e); }
+    const codeMap = {1:'auto',2:'semi',3:'manual'};
+    const r = await api('/api/control', {sn:lastSn, key:'mode', value:codeMap[code]});
+    if(!r.ok) throw new Error('read-back mismatch: '+r.actual);
+    _planMode = code; planRenderMode();
+    $('planMsg').textContent = code===3
+      ? 'TOU mode enabled (written & verified ✓)'
+      : 'Schedule off — battery in '+(PLAN_MODES.find(m=>m[0]===code)[1])+' mode ✓';
+  }catch(e){ $('planMsg').textContent = 'Mode switch failed: ' + (e.message||e); }
 }
 function planCat(btn){
   document.querySelectorAll('.planCat').forEach(b=>b.classList.remove('on'));
@@ -482,7 +494,6 @@ const GROUPS = [
   [['pv_kwh','Solar Today'],['chg_kwh','Charge Today'],['dis_kwh','Discharge Today'],['import_kwh','Grid Import Today'],['export_kwh','Grid Export Today']],
 ];
 const CTRL_DEFS = [
-  {key:'mode', label:'Operating Mode', type:'mode', opts:[['auto','Auto'],['semi','Semi-Auto'],['manual','Manual TOU']]},
   {key:'max_soc', label:'Max Charge %', min:20, max:100},
   {key:'reserve_on', label:'Grid Reserve Low %', min:0, max:100},
   {key:'reserve_off', label:'Off-grid Reserve %', min:0, max:100},
