@@ -64,6 +64,9 @@ button.sec{background:transparent;color:var(--ink);border:1px solid #3A4B5E;font
 button.sec:hover{background:rgba(255,255,255,.04)}
 .row{display:flex;gap:8px}
 .kv{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;padding:9px 0;border-bottom:1px solid var(--line)}
+.srow{min-width:0}
+.srow .k{flex:1 1 auto;min-width:0}
+.srow .v{flex:0 1 auto;min-width:0;text-align:right;white-space:normal;word-break:break-word;font-variant-numeric:tabular-nums}
 .kv:last-child{border-bottom:none}
 .kv b{font-weight:600;font-size:13px}
 .pill{display:inline-flex;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:99px;border:1px solid;white-space:nowrap}
@@ -265,7 +268,7 @@ footer a{color:var(--ink3)}
       <div class="srow"><span class="k">Battery Power</span><span class="v" id="k_batt">--</span></div>
       <div class="srow"><span class="k">Grid</span><span class="v" id="k_grid">--</span></div>
       <div class="srow"><span class="k">Backup Circuit Load</span><span class="v" id="k_backup">--</span></div>
-      <div class="srow"><span class="k">Today solar / sold</span><span class="v dim" id="k_day">--</span></div>
+      <div class="srow"><span class="k">Today solar / sold (kWh)</span><span class="v dim" id="k_day">--</span></div>
     </div>
   </div>
 </div>
@@ -770,9 +773,9 @@ async function startTele(sn, force){
       $('k_batt').textContent = !d.ts ? '--' : charging ? '+'+cw.toFixed(0)+' W' : discharging ? '−'+dw.toFixed(0)+' W' : '0 W';
       const ex = parseFloat(byKey.export_w)||0, imp = parseFloat(byKey.import_w)||0;
       $('k_grid').textContent = !d.ts ? '--' : ex>30 ? 'Sell '+ex.toFixed(0)+' W' : imp>30 ? 'Buy '+imp.toFixed(0)+' W' : 'Idle';
-      $('k_pv').textContent = d.ts ? (byKey.pv_w||'--') : '--';
+      $('k_pv').textContent = d.ts ? (function(){ const n=parseFloat(byKey.pv_w); return (isFinite(n)&&Math.abs(n)<10) ? '0 W' : (byKey.pv_w||'--'); })() : '--';
       $('k_backup').textContent = d.ts ? (byKey.backup_w||'--') : '--';
-      $('k_day').textContent = d.ts ? ((byKey.pv_kwh||'--') + ' / ' + (byKey.export_kwh||'--')) : '--';
+      $('k_day').textContent = d.ts ? ((String(byKey.pv_kwh||'--').replace(' kWh','')) + ' / ' + String(byKey.export_kwh||'--').replace(' kWh','')) : '--';
       $('telebody').innerHTML = GROUPS.map(g=>g.map(k=>{
         const f = d.fields.find(x=>x.key===k[0]);
         return f ? `<tr><td>${k[1]}</td><td class="v">${f.value}</td></tr>` : '';
