@@ -786,7 +786,7 @@ def claim(body: Sn, request: Request):
     with db() as c:
         d = c.execute("SELECT * FROM devices WHERE sn=?", (sn,)).fetchone()
         if d and d["user_id"] and d["user_id"] != u["id"]:
-            raise HTTPException(409, "battery claimed by another account")
+            raise HTTPException(409, "This battery is already linked to another account. If someone else set it up for you, email support@respark.cc and we'll sort it out.")
         if d:
             c.execute(
                 "UPDATE devices SET user_id=?, agent_token=?, broker_pw=? WHERE sn=?",
