@@ -512,7 +512,7 @@ def _brand_email(intro_html: str, code: str, cta: str | None = None, cta_link: s
   <div style="max-width:480px;margin:0 auto;background:#0B0F14;border:1px solid #1B2634;border-radius:14px;padding:26px 24px;color:#E8EEF4">
     <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse">
       <tr>
-        <td style="padding-right:12px"><img src="https://respark.cloud/icon-192.png?v=4" width="40" height="40" alt="ReSpark" style="border-radius:9px;display:block"></td>
+        <td style="padding-right:12px"><img src="https://respark.cloud/respark-icon-192.png" width="40" height="40" alt="ReSpark" style="border-radius:9px;display:block"></td>
         <td style="vertical-align:middle">
           <div style="font-size:18px;font-weight:700;color:#F4F8F6;letter-spacing:.2px;line-height:1.2">ReSpark</div>
           <div style="font-size:8.5px;font-weight:600;letter-spacing:2.6px;color:#5C6B7A">BATTERY CLOUD</div>
@@ -982,7 +982,7 @@ def manifest():
 
 @app.get("/{name}.png")
 def app_icon(name: str):
-    if name not in {"icon-192", "icon-512", "apple-touch-icon"}:
+    if name not in {"icon-192", "icon-512", "apple-touch-icon", "respark-icon-180", "respark-icon-192", "respark-icon-512"}:
         raise HTTPException(status_code=404)
     return FileResponse(Path(__file__).parent / "static" / f"{name}.png",
                         media_type="image/png")
