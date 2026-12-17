@@ -174,7 +174,7 @@ def _crc16(data: bytes) -> int:
 
 # reg: (key, scale, unit, zh label)  — mapping per docs/BATTERY-PARAMETERS.md
 REG_MAP = {
-    0:   ("mode", 1, "", None),
+    0:   ("work_state", 1, "", "Work state (raw code)"),
     4:   ("pack_v", 0.1, "V", "Battery Voltage"),
     5:   ("soc", 1, "%", "State of Charge"),
     7:   ("pv_w", 1, "W", "Solar Power"),
@@ -260,7 +260,9 @@ def state(request: Request, sn: str = ""):
         v = merged[reg]
         if key in SIGNED and v > 32767:
             v -= 65536
-        if key == "mode":
+        if key == "work_state":
+            show = f"{v}"
+        elif key == "mode":
             show = MODE_LABEL.get(v, f"mode {v}")
         else:
             sv = v * scale

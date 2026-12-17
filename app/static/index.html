@@ -579,7 +579,7 @@ async function planSave(){
 document.addEventListener('click', function(){ const g=$('gmenu'); if(g){ g.classList.remove('open'); const b=document.querySelector('.gear'); if(b) b.setAttribute('aria-expanded','false'); } });
 let teleTimer = null, lastSn = null;
 const GROUPS = [
-  [['soc','State of Charge'],['pv_w','Solar Power'],['mode','Operating Mode'],['chg_set','Charge Power Setpoint']],
+  [['soc','State of Charge'],['pv_w','Solar Power'],['work_state','Work state (live code)'],['chg_set','Charge Power Setpoint']],
   [['chg_ac_w','Charge Power (AC)'],['dis_ac_w','Discharge Power (AC)'],['chg_dc_w','Charge Power (DC)'],['dis_dc_w','Discharge Power (DC)']],
   [['pv_w','Solar Power'],['import_w','Grid Import'],['export_w','Grid Export'],['backup_w','Backup Circuit']],
   [['pack_v','Battery Voltage'],['ac_v','AC Voltage'],['hz','Grid Frequency'],['batt_t','Battery Temp'],['inv_t','Inverter Temp']],
