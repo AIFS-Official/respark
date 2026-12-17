@@ -410,7 +410,7 @@ async function startTele(sn, force){
       $('bfill').style.height = pct+'%';
       $('bfill').className = 'batt-fill'+lvl;
       const snEl = $('socnum');
-      snEl.textContent = d.ts ? (byKey.soc||'--')+'%' : '--';
+      snEl.textContent = d.ts ? String(byKey.soc||'--').replace('%','').trim()+'%' : '--';
       snEl.className = 'batt-pct'+lvl;
       const cw = parseFloat(byKey.chg_ac_w)||0, dw = parseFloat(byKey.dis_ac_w)||0;
       const charging = cw>30, discharging = dw>30;
