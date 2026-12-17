@@ -67,6 +67,29 @@ button.sec:hover{background:rgba(255,255,255,.04)}
 .pill.live{color:var(--g1);border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.08)}
 .pill.idle{color:#B6C2CF;border-color:#3A4B5E;background:#141C26}
 .pill.warn{color:var(--warn);border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.06)}
+.batt-flex{display:flex;gap:18px;margin-top:12px}
+.batt-vis{flex:none;width:96px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.batt-body{position:relative;width:72px;height:128px;border:3px solid #3A4B5E;border-radius:12px;overflow:hidden;background:#101720}
+.batt-body::before{content:'';position:absolute;top:-11px;left:50%;transform:translateX(-50%);width:26px;height:8px;background:#3A4B5E;border-radius:4px 4px 0 0}
+.batt-fill{position:absolute;left:0;right:0;bottom:0;height:0%;background:linear-gradient(180deg,#A3E635,#10B981);transition:height 1s ease,background .5s}
+.batt-fill.mid{background:linear-gradient(180deg,#fbbf24,#d97706)}
+.batt-fill.low{background:linear-gradient(180deg,#f87171,#dc2626)}
+.batt-bubble{position:absolute;bottom:6px;width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.5);opacity:0;animation:rise 1.6s linear infinite}
+@keyframes rise{from{opacity:.85;transform:translateY(0)}to{opacity:0;transform:translateY(-70px)}}
+.batt-bolt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:24px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));animation:breathe 1.8s ease-in-out infinite;z-index:2}
+@keyframes breathe{0%,100%{opacity:1}50%{opacity:.45}}
+.batt-pct{font-size:21px;font-weight:800;color:var(--g1);line-height:1}
+.batt-pct.mid{color:var(--warn)}.batt-pct.low{color:var(--danger)}
+.batt-cap{font-size:11px;color:var(--ink3)}
+.batt-stats{flex:1;display:flex;flex-direction:column;min-width:0}
+.srow{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 2px;border-bottom:1px solid #16202c;font-size:13px}
+.srow:last-child{border-bottom:none}
+.srow .k{color:var(--ink3)}
+.srow .v{font-family:ui-monospace,Menlo,monospace;font-size:14px;font-weight:700;color:#8fd8b8;text-align:right;white-space:nowrap}
+.srow .v.dim{color:var(--ink2);font-weight:600}
+@media (max-width:400px){.batt-flex{gap:12px}}
+details.more{margin-top:10px}
+details.more summary{font-size:12.5px;color:var(--ink3);cursor:pointer;padding:6px 0}
 table.tele{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
 table.tele th{font-size:11px;color:var(--ink3);text-align:left;font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line)}
 table.tele td{padding:7px 6px;border-bottom:1px solid #16202c;font-family:ui-monospace,Menlo,monospace;font-size:12px}
@@ -168,20 +191,33 @@ footer a{color:var(--ink3)}
 </div>
 
 <div class="card hidden" id="telebox">
-  <h2>設備管理</h2>
-  <div id="socrow" style="display:flex;align-items:baseline;gap:10px;margin:10px 0 2px">
-    <span id="socnum" style="font-size:34px;font-weight:800;color:var(--g1)">--</span>
-    <span style="color:var(--ink3);font-size:13px">剩餘電量</span>
-    <span class="hspacer"></span>
-    <span class="pill idle" id="runstate">等待數據</span>
+  <div class="batt-flex">
+    <div class="batt-vis">
+      <div class="batt-body">
+        <div class="batt-fill" id="bfill"></div>
+        <div class="batt-bolt hidden" id="bbolt">⚡</div>
+        <div class="batt-bubble" id="bub1" style="left:14px;animation-delay:0s"></div>
+        <div class="batt-bubble" id="bub2" style="left:34px;animation-delay:.5s"></div>
+        <div class="batt-bubble" id="bub3" style="left:52px;animation-delay:1s"></div>
+      </div>
+      <div class="batt-pct" id="socnum">--</div>
+      <div class="batt-cap">剩餘電量</div>
+    </div>
+    <div class="batt-stats">
+      <div class="row" style="justify-content:space-between;margin:0 0 4px">
+        <span class="pill idle" id="runstate">等待數據</span>
+        <span class="small" style="color:var(--ink3);font-size:11px" id="teleinfo"></span>
+      </div>
+      <div class="srow"><span class="k">太陽能</span><span class="v" id="k_pv">--</span></div>
+      <div class="srow"><span class="k">電池功率</span><span class="v" id="k_batt">--</span></div>
+      <div class="srow"><span class="k">電網</span><span class="v" id="k_grid">--</span></div>
+      <div class="srow"><span class="k">今日太陽能</span><span class="v dim" id="k_pvday">--</span></div>
+      <div class="srow"><span class="k">健康度 SoH</span><span class="v dim" id="k_soh">--</span></div>
+    </div>
   </div>
-  <div style="height:6px;border-radius:3px;background:#1B2634;margin:4px 0 12px;overflow:hidden"><div id="socbar" style="height:100%;width:0;background:linear-gradient(90deg,#10B981,#A3E635)"></div></div>
-  <div class="livebar"><span class="pulse"></span><span id="teleinfo">即時接收中</span></div>
-  <table class="tele"><tbody id="telebody"><tr><td class="small">等待數據——電池每個週期自動回報。</td></tr></tbody></table>
-  <div class="row" style="margin-top:12px">
-    <button class="sec" style="margin-top:0" onclick="startTele(lastSn, true)">立即更新</button>
-  </div>
-  <p class="sub" style="margin:10px 0 0">數據為唯讀顯示；遠端調整功能開發中。</p>
+  <details class="more"><summary>更多數據</summary>
+    <table class="tele"><tbody id="telebody"><tr><td class="small">等待數據——電池每個週期自動回報。</td></tr></tbody></table>
+  </details>
 </div>
 
 <div class="card hidden" id="subbox">
@@ -367,24 +403,30 @@ async function startTele(sn, force){
     try{
       const d = await api('/api/state?sn='+sn, null, 'GET');
       const byKey = {}; d.fields.forEach(f=>byKey[f.key]=f.value);
-      if(d.ts){
-        $('teleinfo').textContent = '更新於 ' + new Date(d.ts*1000).toLocaleTimeString() + '（每 30 秒自動刷新）';
-      } else {
-        $('teleinfo').textContent = '等待電池回報……（閘道每個週期自動上報）';
-      }
-      const soc = parseInt(byKey.soc||'0',10);
-      $('socnum').textContent = d.ts ? (byKey.soc||'--') : '--';
-      $('socbar').style.width = (isNaN(soc)?0:Math.max(2,Math.min(100,soc))) + '%';
-      const chg = parseFloat(byKey['充電功率 (AC)'])||parseFloat(byKey['charging']||'0')||0;
-      const dis = parseFloat(byKey['放電功率 (AC)'])||0;
-      let st = '待機', cls='idle';
-      if(d.ts){
-        if((byKey.chg_ac_w||byKey['chg_ac_w']||0) && parseFloat((byKey.fields||[]).length?0:0)==0){}
-        const cw = (d.fields.find(f=>f.key==='chg_ac_w')||{}).value, dw = (d.fields.find(f=>f.key==='dis_ac_w')||{}).value;
-        const cv = parseFloat(cw)||0, dv2 = parseFloat(dw)||0;
-        if(cv>30){ st='充電中'; cls='live'; } else if(dv2>30){ st='放電中'; cls='live'; }
-      }
-      const rs=$('runstate'); rs.textContent = d.ts ? st : '等待數據'; rs.className = 'pill ' + (d.ts && cls==='live' ? 'live' : 'idle');
+      $('teleinfo').textContent = d.ts ? '更新於 '+new Date(d.ts*1000).toLocaleTimeString() : '';
+      const raw = parseInt(byKey.soc||'0',10);
+      const pct = isNaN(raw)?0:Math.max(0,Math.min(100,raw));
+      const lvl = pct<=10?' low':pct<=20?' mid':'';
+      $('bfill').style.height = pct+'%';
+      $('bfill').className = 'batt-fill'+lvl;
+      const snEl = $('socnum');
+      snEl.textContent = d.ts ? (byKey.soc||'--')+'%' : '--';
+      snEl.className = 'batt-pct'+lvl;
+      const cw = parseFloat(byKey.chg_ac_w)||0, dw = parseFloat(byKey.dis_ac_w)||0;
+      const charging = cw>30, discharging = dw>30;
+      $('bbolt').classList.toggle('hidden', !charging);
+      ['bub1','bub2','bub3'].forEach(id=> $(id).style.display = charging?'block':'none');
+      let st='待機', cls='idle';
+      if(!d.ts){ st='等待數據'; }
+      else if(charging){ st='充電中'; cls='live'; }
+      else if(discharging){ st='放電中'; cls='live'; }
+      const rs=$('runstate'); rs.textContent=st; rs.className='pill '+cls;
+      $('k_batt').textContent = !d.ts ? '--' : charging ? '+'+cw.toFixed(0)+' W' : discharging ? '−'+dw.toFixed(0)+' W' : '0 W';
+      const ex = parseFloat(byKey.export_w)||0, imp = parseFloat(byKey.import_w)||0;
+      $('k_grid').textContent = !d.ts ? '--' : ex>30 ? '賣電 '+ex.toFixed(0)+' W' : imp>30 ? '買電 '+imp.toFixed(0)+' W' : '待機';
+      $('k_pv').textContent = d.ts ? (byKey.pv_w||'--') : '--';
+      $('k_pvday').textContent = d.ts ? (byKey.pv_kwh||'--') : '--';
+      $('k_soh').textContent = d.ts ? (byKey.soh||'--') : '--';
       $('telebody').innerHTML = GROUPS.map(g=>g.map(k=>{
         const f = d.fields.find(x=>x.key===k[0]);
         return f ? `<tr><td>${k[1]}</td><td class="v">${f.value}</td></tr>` : '';
@@ -393,7 +435,7 @@ async function startTele(sn, force){
       renderCtrl(d);
     }catch(e){}
   };
-  pull(); teleTimer = setInterval(pull, 30000);
+  pull(); teleTimer = setInterval(pull, 1000);
 }
 
 let watchTimer = null;
