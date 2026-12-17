@@ -69,8 +69,9 @@ button.sec:hover{background:rgba(255,255,255,.04)}
 .pill.warn{color:var(--warn);border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.06)}
 .batt-flex{display:flex;gap:18px;margin-top:12px}
 .batt-vis{flex:none;width:96px;display:flex;flex-direction:column;align-items:center;gap:8px}
-.batt-body{position:relative;width:72px;height:128px;border:3px solid #3A4B5E;border-radius:12px;overflow:hidden;background:#101720}
-.batt-body::before{content:'';position:absolute;top:-11px;left:50%;transform:translateX(-50%);width:26px;height:8px;background:#3A4B5E;border-radius:4px 4px 0 0}
+.batt-body{position:relative;width:72px;height:128px;margin-top:9px}
+.batt-body::before{content:'';position:absolute;top:-11px;left:50%;transform:translateX(-50%);width:28px;height:9px;background:#5A6E85;border-radius:4px 4px 0 0}
+.batt-inner{position:absolute;inset:0;border:3px solid #5A6E85;border-radius:12px;overflow:hidden;background:#101720}
 .batt-fill{position:absolute;left:0;right:0;bottom:0;height:0%;background:linear-gradient(180deg,#A3E635,#10B981);transition:height 1s ease,background .5s}
 .batt-fill.mid{background:linear-gradient(180deg,#fbbf24,#d97706)}
 .batt-fill.low{background:linear-gradient(180deg,#f87171,#dc2626)}
@@ -86,6 +87,7 @@ button.sec:hover{background:rgba(255,255,255,.04)}
 .srow:last-child{border-bottom:none}
 .srow .k{color:var(--ink3)}
 .srow .v{font-family:ui-monospace,Menlo,monospace;font-size:14px;font-weight:700;color:#8fd8b8;text-align:right;white-space:nowrap}
+.srow .v.sun{color:#fbbf24}
 .srow .v.dim{color:var(--ink2);font-weight:600}
 @media (max-width:400px){.batt-flex{gap:12px}}
 details.more{margin-top:10px}
@@ -194,11 +196,13 @@ footer a{color:var(--ink3)}
   <div class="batt-flex">
     <div class="batt-vis">
       <div class="batt-body">
+        <div class="batt-inner">
         <div class="batt-fill" id="bfill"></div>
         <div class="batt-bolt hidden" id="bbolt">⚡</div>
         <div class="batt-bubble" id="bub1" style="left:14px;animation-delay:0s"></div>
         <div class="batt-bubble" id="bub2" style="left:34px;animation-delay:.5s"></div>
         <div class="batt-bubble" id="bub3" style="left:52px;animation-delay:1s"></div>
+        </div>
       </div>
       <div class="batt-pct" id="socnum">--</div>
       <div class="batt-cap">剩餘電量</div>
@@ -208,7 +212,7 @@ footer a{color:var(--ink3)}
         <span class="pill idle" id="runstate">等待數據</span>
         <span class="small" style="color:var(--ink3);font-size:11px" id="teleinfo"></span>
       </div>
-      <div class="srow"><span class="k">太陽能</span><span class="v" id="k_pv">--</span></div>
+      <div class="srow"><span class="k">太陽能</span><span class="v sun" id="k_pv">--</span></div>
       <div class="srow"><span class="k">電池功率</span><span class="v" id="k_batt">--</span></div>
       <div class="srow"><span class="k">電網</span><span class="v" id="k_grid">--</span></div>
       <div class="srow"><span class="k">今日太陽能</span><span class="v dim" id="k_pvday">--</span></div>
