@@ -59,7 +59,12 @@ def init() -> None:
             try:
                 c.execute(f"ALTER TABLE users ADD COLUMN {col}")
             except sqlite3.OperationalError:
-                pass  # column already present
+                pass
+
+        try:
+            c.execute("ALTER TABLE donations ADD COLUMN currency TEXT DEFAULT 'nzd'")
+        except sqlite3.OperationalError:
+            pass  # column already present
 
 
 init()
@@ -1023,7 +1028,8 @@ class Sub(BaseModel):
     interval: str  # legacy subscription (kept for existing subs)
 
 class Donate(BaseModel):
-    amount: int    # whole AUD dollars, 1..200
+    amount: float  # dollars in chosen currency, 1..500, max 2 decimals
+    currency: str = "nzd"  # nzd | aud
     note: str = ""
 
 
@@ -1067,7 +1073,13 @@ def subscribe(request: Request, body: Sub):
 @app.post("/api/donate")
 def donate(body: Donate, request: Request):
     u = require_user(request)
-    amt = max(1, min(200, int(body.amount)))
+    cur = (body.currency or "nzd").strip().lower()
+    if cur not in ("nzd", "aud"):
+        raise HTTPException(422, "Currency must be NZD or AUD")
+    amt = round(float(body.amount), 2)
+    if amt < 1 or amt > 500:
+        raise HTTPException(422, "Please choose an amount between 1 and 500")
+    cents = int(round(amt * 100))
     cust = u["stripe_customer_id"]
     if not cust:
         cust = stripe_api("/v1/customers", email=u["email"],
@@ -1077,15 +1089,15 @@ def donate(body: Donate, request: Request):
     sess = stripe_api(
         "/v1/checkout/sessions", mode="payment",
         client_reference_id=str(u["id"]), customer=cust,
-        **{"line_items[0][price_data][currency]": "aud",
-           "line_items[0][price_data][unit_amount]": str(amt * 100),
+        **{"line_items[0][price_data][currency]": cur,
+           "line_items[0][price_data][unit_amount]": str(cents),
            "line_items[0][price_data][product_data][name]": "ReSpark Donation Support",
            "line_items[0][price_data][product_data][description]": "Thanks for keeping this little project powered ♡",
            "line_items[0][quantity]": "1",
            "success_url": SITE + "/?sub=ok", "cancel_url": SITE + "/?sub=cancel"})
-    with db() as c:
-        c.execute("INSERT INTO donations(user_id, aud_cents, note, created) VALUES(?,?,?,?)",
-                  (u["id"], amt * 100, body.note[:80], time.time()))
+    with db() as c:  # aud_cents stores cents in `currency` (column name is legacy)
+        c.execute("INSERT INTO donations(user_id, aud_cents, note, created, currency) VALUES(?,?,?,?,?)",
+                  (u["id"], cents, body.note[:80], time.time(), cur))
     return {"url": sess["url"]}
 
 

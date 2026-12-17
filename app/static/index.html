@@ -810,16 +810,21 @@ async function resendV(){
 async function renderSub(){
   $('subbox').classList.remove('hidden');
   $('subbtns').innerHTML =
-    '<div class="row"><button class="sec" style="margin-top:0" onclick="donate(5)">AUD 5</button>'+
-    '<button class="sec" style="margin-top:0" onclick="donate(10)">AUD 10</button>'+
-    '<button class="sec" style="margin-top:0" onclick="donate(20)">AUD 20</button></div>'+
-    '<div class="row" style="margin-top:8px"><input id="damt" type="number" min="1" max="200" placeholder="Custom amount" style="flex:1">'+
-    '<button class="sec" style="width:auto;margin-top:0" onclick="donate(1*$(\'damt\').value||0)">Support</button></div>'+
-    '<p class="sub" style="margin:10px 0 0">One-time voluntary donations: no auto-charge, no renewal, no refunds. Details: <a href="/legal/donations">Donation notes</a>.</p>';
+    '<div class="seg" style="margin-top:8px"><button id="dc-nzd" class="on" onclick="setDonCur(\'nzd\')">NZD</button>'+
+    '<button id="dc-aud" onclick="setDonCur(\'aud\')">AUD</button></div>'+
+    '<div class="row" style="margin-top:8px"><input id="damt" type="number" min="1" max="500" step="any" placeholder="Your amount" style="flex:1">'+
+    '<button class="sec" style="width:auto;margin-top:0" onclick="donate()">Support</button></div>'+
+    '<p class="sub" style="margin:10px 0 0">One-time voluntary donation: no auto-charge, no renewal, no refunds. Details: <a href="/legal/donations">Donation notes</a>.</p>';
 }
-async function donate(a){
-  if(!a || a<1){ say('Please choose an amount'); return; }
-  busy(1); try{ const d = await api('/api/donate',{amount:a}); location=d.url; }catch(e){ say(e.message); busy(0); }
+let _donCur='nzd';
+function setDonCur(c){ _donCur=c;
+  $('dc-nzd').className = c==='nzd' ? 'on' : '';
+  $('dc-aud').className = c==='aud' ? 'on' : '';
+}
+async function donate(){
+  const a = 1*$('damt').value;
+  if(!a || a<1){ say('Please type an amount first'); return; }
+  busy(1); try{ const d = await api('/api/donate',{amount:a, currency:_donCur}); location=d.url; }catch(e){ say(e.message); busy(0); }
 }
 
 function boxFocus(){ const p=$('pin'); if(p.children.length) p.children[0].focus(); }
