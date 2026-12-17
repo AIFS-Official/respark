@@ -308,7 +308,6 @@ footer a{color:var(--ink3)}
 
   <div class="ctrl"><div class="hd"><b>Change Email</b></div>
     <input type="email" id="em_new" placeholder="New email address" autocomplete="email">
-    <input type="password" id="em_pw" placeholder="Current password" autocomplete="current-password" style="margin-top:8px">
     <button class="primary" style="margin-top:10px" onclick="pfEmailSend()">Send verification code</button>
     <div id="emCodeRow" style="display:none;gap:8px;margin-top:8px" class="row">
       <input id="em_code" placeholder="6-digit code" inputmode="numeric" maxlength="6" style="flex:1">
@@ -704,12 +703,12 @@ async function pfPw(){
   }catch(e){ $('pwMsg').textContent=e.message; }
 }
 async function pfEmailSend(){
-  const em=$('em_new').value, pw=$('em_pw').value;
+  const em=$('em_new').value;
   $('emMsg').textContent='';
   if(!em){ $('emMsg').textContent='Enter a new email first'; return; }
   try{
     $('emMsg').textContent='Sending code…';
-    await api('/api/profile/email-send',{new_email:em,password:pw});
+    await api('/api/profile/email-send',{new_email:em});
     $('emCodeRow').style.display='flex';
     $('emMsg').textContent='Code sent to '+em+' — enter it below to finish.';
   }catch(e){ $('emMsg').textContent=e.message; }
@@ -718,7 +717,7 @@ async function pfEmailConfirm(){
   try{
     const r = await api('/api/profile/email-confirm',{code:$('em_code').value});
     _myEmail = r.email; $('emCodeRow').style.display='none';
-    $('em_new').value=$('em_pw').value=$('em_code').value='';
+    $('em_new').value=$('em_code').value='';
     $('emMsg').textContent='Email changed to '+r.email+' ✓';
     $('me').textContent = r.email; profileRender();
   }catch(e){ $('emMsg').textContent=e.message; }

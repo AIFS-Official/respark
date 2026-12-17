@@ -720,7 +720,6 @@ def profile_password(body: PwChange, request: Request):
 
 class EmailChangeSend(BaseModel):
     new_email: str
-    password: str
 
 
 @app.post("/api/profile/email-send")
@@ -731,9 +730,6 @@ def profile_email_send(body: EmailChangeSend, request: Request):
         raise HTTPException(422, "That doesn't look like an email address")
     _rate(f"esend:{u['id']}", 3, 60, "One code per minute — please wait")
     with db() as c:
-        row = c.execute("SELECT passhash FROM users WHERE id=?", (u["id"],)).fetchone()
-        if not checkpw(body.password, row["passhash"]):
-            raise HTTPException(403, "Password is wrong")
         taken = c.execute("SELECT 1 FROM users WHERE email=? AND id<>?", (email, u["id"])).fetchone()
         if taken:
             raise HTTPException(409, "That email is already used by another account")
