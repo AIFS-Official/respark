@@ -20,7 +20,7 @@ from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel
 
 DB = Path(__file__).parent / "respark.db"
-BROKER_HOST = "sg-sgp07.altare.global"  # 節點直連（CF custom-hostname 路線已廢, 見 docs/BROKER-DEPLOY.md 12-16 定案）
+BROKER_HOST = "sg-sgp07.altare.global"  # direct node (CF custom-hostname route retired, see docs/BROKER-DEPLOY.md, settled 12-16)
 BROKER_PORT = "26796"
 SN_RE = re.compile(r"^[0-9]{8,16}$")
 
