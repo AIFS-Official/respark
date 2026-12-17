@@ -300,10 +300,8 @@ footer a{color:var(--ink3)}
 
   <div class="ctrl"><div class="hd"><b>Change Password</b></div>
     <input type="password" id="pw_cur" placeholder="Current password" autocomplete="current-password">
-    <div class="row" style="gap:8px;margin-top:8px">
-      <input type="password" id="pw_new" placeholder="New password (8+ chars)" autocomplete="new-password" style="flex:1">
-      <input type="password" id="pw_new2" placeholder="Repeat new" autocomplete="new-password" style="flex:1">
-    </div>
+    <input type="password" id="pw_new" placeholder="New password (8+ chars)" autocomplete="new-password" style="margin-top:8px">
+    <input type="password" id="pw_new2" placeholder="Repeat new password" autocomplete="new-password" style="margin-top:8px">
     <button class="primary" style="margin-top:10px" onclick="pfPw()">Update password</button>
     <p class="muted" id="pwMsg" style="margin:8px 0 0"></p>
   </div>
