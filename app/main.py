@@ -367,7 +367,7 @@ def schedule_get(request: Request, sn: str = ""):
     if sn not in mine:
         raise HTTPException(403, "not your device")
     hold = _hold_from_telemetry(sn)
-    if not hold or not all(r in hold for r in range(126, 145)):
+    if not hold or not all(r in hold for r in range(126, 231)):
         raise HTTPException(503, "schedule registers not yet read from battery")
     block = [hold.get(r, 0) for r in range(126, 231)]
     return {"sn": sn, "schedule": _schedule_block_to_json(block)}
