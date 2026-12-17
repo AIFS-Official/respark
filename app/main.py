@@ -988,7 +988,7 @@ def manifest():
 def app_icon(name: str):
     if name not in {"icon-192", "icon-512", "apple-touch-icon", "apple-touch-icon-precomposed",
                     "respark-icon-180", "respark-icon-192", "respark-icon-512",
-                    "rs180p", "rs192p", "rs512p"}:
+                    "rs180p", "rs192p", "rs512p", "rs2180", "rs2192", "rs2512"}:
         raise HTTPException(status_code=404)
     return FileResponse(Path(__file__).parent / "static" / f"{name}.png",
                         media_type="image/png",
