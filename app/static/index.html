@@ -655,12 +655,13 @@ async function pfDel(){
   }catch(e){ _delArmed=0; $('delBtn').textContent='Delete account'; $('delMsg').textContent=e.message; }
 }
 
+let _telePullFn = null, _lastPull = 0;
 async function startTele(sn, force){
   lastSn = sn;
   $('telebox').classList.remove('hidden');
-  if(teleTimer && !force) return;
-  if(teleTimer) clearInterval(teleTimer);
+  if(_telePullFn && !force) return;
   const pull = async () => {
+    _lastPull = Date.now();
     try{
       const d = await api('/api/state?sn='+sn, null, 'GET');
       const byKey = {}; d.fields.forEach(f=>byKey[f.key]=f.value);
@@ -697,8 +698,14 @@ async function startTele(sn, force){
       renderCtrl(d);
     }catch(e){}
   };
+  _telePullFn = pull;
+  if(teleTimer) clearInterval(teleTimer);
   pull(); teleTimer = setInterval(pull, 1000);
 }
+// iOS Safari throttles/freezes background timers — watchdog resyncs when the tab is alive again
+setInterval(() => { if(lastSn && _telePullFn && Date.now()-_lastPull > 4000) _telePullFn(); }, 2500);
+document.addEventListener('visibilitychange', () => { if(!document.hidden && lastSn && _telePullFn) _telePullFn(); });
+window.addEventListener('pageshow', () => { if(lastSn && _telePullFn) _telePullFn(); });
 
 let watchTimer = null;
 function watchTerminal(sn, wantMig){
