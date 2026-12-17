@@ -104,6 +104,19 @@ table.plan input.pw{width:52px}
 .sl::before{content:'';position:absolute;width:18px;height:18px;border-radius:50%;left:3px;top:3px;background:#8496A9;transition:.2s}
 .switch input:checked+.sl{background:rgba(52,211,153,.25);border-color:var(--g1)}
 .switch input:checked+.sl::before{transform:translateX(20px);background:var(--g1)}
+.ctrl{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0;background:#0E141C}
+.ctrl .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.ctrl .hd b{font-size:13px;color:var(--ink2);font-weight:600}
+.badge{background:rgba(52,211,153,.12);color:var(--g1);border:1px solid rgba(52,211,153,.3);border-radius:99px;padding:2px 10px;font-size:12.5px;font-variant-numeric:tabular-nums}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;margin:0;padding:8px 4px;background:#131C27;border:1px solid var(--line);border-radius:9px;color:var(--ink2);font-size:12.5px;cursor:pointer}
+.seg button.on{border-color:var(--g1);color:var(--g1);background:rgba(52,211,153,.1)}
+input.rng{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:99px;outline:none;
+  background:linear-gradient(90deg,var(--g1) var(--p,50%),#1B2634 var(--p,50%));cursor:pointer}
+input.rng::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;
+  background:#EAF6F1;border:3px solid var(--g1);box-shadow:0 0 12px rgba(52,211,153,.45);cursor:grab}
+input.rng::-webkit-slider-thumb:active{cursor:grabbing;box-shadow:0 0 18px rgba(52,211,153,.8)}
+input.rng::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#EAF6F1;border:3px solid var(--g1);box-shadow:0 0 12px rgba(52,211,153,.45)}
 table.tele{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
 table.tele th{font-size:11px;color:var(--ink3);text-align:left;font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line)}
 table.tele td{padding:7px 6px;border-bottom:1px solid #16202c;font-family:ui-monospace,Menlo,monospace;font-size:12px}
@@ -475,11 +488,16 @@ const CTRL_DEFS = [
   {key:'reserve_off', label:'Off-grid Reserve %', min:0, max:100},
   {key:'excess', label:'Excess Export %', min:0, max:100},
 ];
-let _ctrlEdited = 0, _ctrlLast = '';
+let _ctrlEdited = 0, _ctrlLast = '', _localHold = {};
+function sliderPct(def, v){ return Math.round((v - def.min) / (def.max - def.min) * 100); }
 function renderCtrl(d){
   if(!d.holding || !d.holding.length) return;
   $('ctrlbox').classList.remove('hidden');
   const cur = {}; d.holding.forEach(h=>cur[h.key]=h.value);
+  for(const k in _localHold){
+    if(cur[k] === _localHold[k]) delete _localHold[k];   // battery confirmed
+    else cur[k] = _localHold[k];                          // don't stomp an in-flight write
+  }
   const sig = JSON.stringify(cur);
   if(sig===_ctrlLast && Date.now()-_ctrlEdited<20000) return;
   _ctrlLast = sig;
@@ -489,15 +507,18 @@ function renderCtrl(d){
     const v = cur[def.key];
     if(v===undefined) continue;
     if(def.type==='mode'){
-      h += `<p><b>${def.label}</b>(current: ${(d.holding.find(x=>x.key==='mode')||{}).text||v})</p><p>`;
+      const codeMap = {auto:1, semi:2, manual:3};
+      const txt = {1:'Auto',2:'Semi-Auto',3:'Manual TOU'}[cur.mode] || cur.mode;
+      h += `<div class="ctrl"><div class="hd"><b>${def.label}</b><span class="badge">${txt}</span></div>
+        <div class="seg">`;
       for(const [code,name] of def.opts)
-        h += `<button class="btn sm" style="margin-right:6px" onclick="saveCtrl('mode','${code}')">${name}</button>`;
-      h += `</p>`;
+        h += `<button class="${codeMap[code]===cur.mode?'on':''}" onclick="saveCtrl('mode','${code}')">${name}</button>`;
+      h += `</div></div>`;
     } else {
-      h += `<p><b>${def.label}</b> <span id="cv_${def.key}">${v}</span>%</p>
-      <p><input type="range" min="${def.min}" max="${def.max}" value="${v}" style="width:100%"
-        oninput="_ctrlEdited=Date.now();$('cv_${def.key}').textContent=this.value"
-        onchange="saveCtrl('${def.key}',this.value)"></p>`;
+      h += `<div class="ctrl"><div class="hd"><b>${def.label}</b><span class="badge"><span id="cv_${def.key}">${v}</span>%</span></div>
+        <input class="rng" type="range" min="${def.min}" max="${def.max}" value="${v}" style="--p:${sliderPct(def,v)}%"
+          oninput="_ctrlEdited=Date.now();this.style.setProperty('--p',sliderPct(${JSON.stringify(def)},this.value)+'%');$('cv_${def.key}').textContent=this.value"
+          onchange="_localHold['${def.key}']=+this.value;saveCtrl('${def.key}',this.value)"></div>`;
     }
   }
   $('ctrlBody').innerHTML = h;
@@ -508,6 +529,7 @@ async function saveCtrl(key, value){
   $('ctrlMsg').textContent = 'Writing…';
   try{
     const r = await api('/api/control', {sn:lastSn, key, value});
+    if(r.ok){ _localHold[key] = key==='mode' ? r.expected : +value; }   // hold until battery confirms
     $('ctrlMsg').textContent = r.ok
       ? `Applied and verified ✓ (register ${r.reg} = ${r.actual})`
       : `Write not confirmed: expected ${r.expected}, read back ${r.actual===null?'No response':r.actual}`;
