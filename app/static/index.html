@@ -296,9 +296,7 @@ footer a{color:var(--ink3)}
 <div class="card hidden" id="ctrlbox"><h3>Battery Settings</h3><div id="ctrlBody"></div>
   <div class="row savebar">
     <button id="saveBtn" class="primary" style="width:100%;margin:0;flex:1 1 100%" onclick="saveAll()" disabled>Save to battery</button>
-    <span class="muted" id="saveHint" style="font-size:12px;flex:1 1 100%;text-align:center;margin-top:6px"></span>
-  </div>
-  <p class="muted" id="ctrlMsg"></p></div>
+  </div></div>
 <div class="view" id="v-don"></div>
 <div class="view" id="v-plan"></div>
 <div class="view" id="v-details"></div>
@@ -601,6 +599,11 @@ const CTRL_DEFS = [
   {key:'excess', label:'Excess Export %', min:0, max:100},
 ];
 let _lockN = 0;
+function veilResult(msg, ok){
+  const m = document.getElementById('lockMsg');
+  if(m){ m.textContent = msg; m.style.color = ok ? '#6EE7B7' : '#FCA5A5'; }
+  return new Promise(res=>setTimeout(()=>{ if(m) m.style.color=''; res(); }, 1700));
+}
 function uiLock(msg){ _lockN++; $('lockMsg').textContent = msg || 'Writing to battery…'; $('lockveil').style.display='flex'; }
 function uiUnlock(){ _lockN = Math.max(0, _lockN-1); if(!_lockN) $('lockveil').style.display='none'; }
 let _ctrlEdited = 0, _ctrlLast = '', _localHold = {}, _pending = {}, _ctrlCur = {};
@@ -647,16 +650,14 @@ function setPending(k, v){
   _ctrlLast = ''; updateSaveBar();
 }
 function updateSaveBar(){
-  const keys = Object.keys(_pending);
-  const btn = $('saveBtn'), hint = $('saveHint');
+  const btn = $('saveBtn');
   if(!btn) return;
-  btn.disabled = keys.length === 0;
-  hint.textContent = keys.length ? keys.length + ' change' + (keys.length>1?'s':'') + ' ready' : 'Nothing changed yet — move a slider, then Save';
+  btn.disabled = Object.keys(_pending).length === 0;
 }
 async function saveAll(){
   const keys = Object.keys(_pending);
   if(!keys.length || !lastSn) return;
-  $('saveBtn').disabled = true; $('ctrlMsg').textContent = 'Saving '+keys.length+' change(s) to the battery…';
+  $('saveBtn').disabled = true;
   uiLock('Saving '+keys.length+' change(s) to the battery — please wait');
   const fails = [];
   try{
@@ -668,10 +669,9 @@ async function saveAll(){
       else fails.push(k+' (expected '+r.expected+', read back '+(r.actual===null?'no response':r.actual)+')');
     }catch(e){ fails.push(k+' ('+(e.message||e)+')'); }
   }
+  await veilResult(fails.length ? ('Some writes failed: '+fails.join('; ')+' — you can retry') : ('Saved ✓ '+keys.length+' setting(s) written and verified'), !fails.length);
   } finally { uiUnlock(); }
   _ctrlEdited = Date.now();
-  if(!fails.length) $('ctrlMsg').textContent = 'Saved ✓ '+keys.length+' setting(s) written and verified by read-back.';
-  else $('ctrlMsg').textContent = 'Some writes failed: '+fails.join('; ')+' — you can retry.';
   _ctrlLast='';
   try{ const d = await api('/api/state?sn='+lastSn, null, 'GET'); renderCtrl(d); }catch(e){}
   updateSaveBar();
@@ -680,14 +680,13 @@ async function saveCtrl(key, value){
   if(!lastSn) return;
   _ctrlEdited = Date.now();
   _localHold[key] = key==='mode' ? {auto:1,semi:2,manual:3}[value] : +value;  // optimistic: pin UI now
-  $('ctrlMsg').textContent = 'Writing…';
+  uiLock('Writing setting to the battery — please wait');
   try{
     const r = await api('/api/control', {sn:lastSn, key, value});
     if(!r.ok) delete _localHold[key];   // battery disagreed — show truth
-    $('ctrlMsg').textContent = r.ok
-      ? `Applied and verified ✓ (register ${r.reg} = ${r.actual})`
-      : `Write not confirmed: expected ${r.expected}, read back ${r.actual===null?'No response':r.actual}`;
-  }catch(e){ delete _localHold[key]; $('ctrlMsg').textContent = 'Write failed: ' + (e.message||e); }
+    await veilResult(r.ok ? 'Applied and verified ✓' : `Write not confirmed — expected ${r.expected}, battery said ${r.actual===null?'nothing':r.actual}`, r.ok);
+  }catch(e){ delete _localHold[key]; await veilResult('Write failed: ' + (e.message||e), false); }
+  finally{ uiUnlock(); }
 }
 
 let _myEmail='', _myVerified=false, _delArmed=0;
