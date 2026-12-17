@@ -83,12 +83,16 @@ table.tele td.v{color:#8fd8b8}
 .pin input{flex:1;min-width:0;text-align:center;font-size:19px;font-family:ui-monospace,Menlo,monospace;padding:12px 0;letter-spacing:0}
 .pin input::placeholder{color:#3C4A5C}
 .gearwrap{position:relative}
-.gear{background:none;border:1px solid var(--line);border-radius:9px;color:var(--ink2);width:34px;height:34px;font-size:16px;cursor:pointer}
-.gmenu{position:absolute;right:0;top:40px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;display:none;min-width:148px;box-shadow:0 10px 30px rgba(0,0,0,.55);z-index:60}
+.gear{background:#1B2634;border:1px solid var(--line);border-radius:10px;color:var(--ink);width:38px;height:38px;font-size:19px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s}
+.gear:hover,.gear[aria-expanded="true"]{background:#243347;border-color:var(--g1);color:var(--g1)}
+.gmenu{position:absolute;right:0;top:46px;background:#161F2B;border:1px solid var(--line);border-radius:12px;padding:6px;display:none;min-width:168px;box-shadow:0 12px 32px rgba(0,0,0,.65);z-index:60}
 .gmenu.open{display:block}
-.gmenu a{display:block;padding:9px 12px;border-radius:7px;color:var(--ink2);text-decoration:none;font-size:13.5px;white-space:nowrap}
+.gmenu a{display:block;padding:11px 13px;border-radius:8px;color:var(--ink2);text-decoration:none;font-size:14.5px;font-weight:600;white-space:nowrap}
 .gmenu a:hover{background:#1B2634;color:var(--ink)}
-.gmenu a.on{color:var(--g1)}
+.gmenu a.on{background:rgba(52,211,153,.16);color:var(--g1);box-shadow:inset 3px 0 0 var(--g1)}
+.gsep{height:1px;background:#2B3B4E;margin:5px 4px}
+.gwho{padding:7px 13px 5px;font-size:12.5px;color:var(--ink2);max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gwho:empty{display:none}
 .view{display:none}
 .view.on{display:block}
 footer{margin-top:30px;text-align:center;font-size:11.5px;color:var(--ink3);line-height:1.9}
@@ -109,15 +113,16 @@ footer a{color:var(--ink3)}
   <div class="wordmark">Re<b>Spark</b></div>
   <div class="hspacer"></div>
   <div class="gearwrap hidden" id="gearwrap">
-    <button class="gear" aria-label="menu" onclick="event.stopPropagation();document.getElementById('gmenu').classList.toggle('open')">&#9881;</button>
+    <button class="gear" aria-label="選單" aria-expanded="false" onclick="event.stopPropagation();var g=document.getElementById('gmenu');var o=g.classList.toggle('open');this.setAttribute('aria-expanded',o)">&#9881;</button>
     <div class="gmenu" id="gmenu">
       <a href="#" id="m-dash" onclick="return go('dash')">Dashboard</a>
       <a href="#" id="m-set" onclick="return go('set')">設定</a>
       <a href="#" id="m-don" onclick="return go('don')">捐款</a>
+      <div class="gsep"></div>
+      <div class="gwho" id="me"></div>
+      <a href="#" id="logout" onclick="logout();return false">登出</a>
     </div>
   </div>
-  <span class="who hidden" id="me"></span>
-  <a class="out hidden" id="logout" href="#" onclick="logout();return false">登出</a>
 </header>
 
 <div class="rail hidden" id="rail">
@@ -298,7 +303,7 @@ function showView(n){
   $('gmenu').classList.remove('open');
 }
 function go(n){ showView(n); return false; }
-document.addEventListener('click', function(){ const g=$('gmenu'); if(g) g.classList.remove('open'); });
+document.addEventListener('click', function(){ const g=$('gmenu'); if(g){ g.classList.remove('open'); const b=document.querySelector('.gear'); if(b) b.setAttribute('aria-expanded','false'); } });
 let teleTimer = null, lastSn = null;
 const GROUPS = [
   [['soc','剩餘電量'],['soh','健康度 SoH'],['mode','運行模式'],['chg_set','充電功率設定']],
