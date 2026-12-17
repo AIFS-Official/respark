@@ -382,7 +382,7 @@ function mountViews(){
 }
 function showView(n){
   VIEW = n;
-  for(const v of ['dash','set','don']){
+  for(const v of ['dash','set','don','plan']){
     $('v-'+v).classList.toggle('on', v===n);
     const mi = document.getElementById('m-'+v);
     if(mi) mi.classList.toggle('on', v===n);
