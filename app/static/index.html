@@ -104,6 +104,22 @@ button.sec:hover{background:rgba(255,255,255,.04)}
 details.more{margin-top:10px}
 details.more summary{font-size:12.5px;color:var(--ink3);cursor:pointer;padding:6px 0}
 .planCat.on{border-color:var(--g1);color:var(--g1)}
+.pcard{border:1px solid var(--line);border-radius:13px;padding:12px 13px;margin:12px 0;background:#0E141C}
+.pchead{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.pchead b{font-size:13.5px;color:var(--ink)}
+.pcsub{font-size:11px;color:var(--ink3)}
+.wrow{border-top:1px solid #16202c;padding:10px 0 2px;display:flex;gap:11px;align-items:flex-start}
+.wrow .switch{margin-top:2px}
+.wrow .wbody{flex:1;min-width:0}
+.wrow.off .woff{font-size:12.5px;color:var(--ink3);padding:3px 0}
+.wgrid{display:grid;grid-template-columns:1fr 1fr 82px;gap:8px;margin-bottom:9px}
+.wgrid label{font-size:10.5px;font-weight:700;letter-spacing:.8px;color:var(--ink3);display:block}
+.wgrid select,.wgrid input{width:100%;box-sizing:border-box;margin-top:4px;background:#101720;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 6px;font-size:13px}
+.wgrid select:focus,.wgrid input:focus{outline:none;border-color:var(--g1)}
+.days{display:flex;gap:5px;flex-wrap:wrap}
+.daychip{width:34px;padding:7px 0;text-align:center;background:#131C27;border:1px solid var(--line);border-radius:8px;color:var(--ink2);font-size:12px;font-weight:600;cursor:pointer;margin:0}
+.daychip.on{border-color:var(--g1);color:#04120B;background:var(--g1)}
+.pcwins{font-size:11px;color:var(--ink3);margin-left:auto}
 table.plan{width:100%;border-collapse:collapse;font-size:12.5px}
 table.plan th{font-size:11px;color:var(--ink3);font-weight:600;padding:4px;text-align:left}
 table.plan td{padding:5px 3px;border-bottom:1px solid #16202c}
@@ -371,15 +387,11 @@ footer a{color:var(--ink3)}
   </div>
   <div class="seg" id="planModeSeg" style="margin:10px 0 4px"></div>
   <div id="planEdit" style="display:none">
-    <div class="row" style="gap:8px;margin:14px 0 6px;flex-wrap:wrap">
-      <button class="sec planCat on" data-cat="discharge" style="margin-top:0" onclick="planCat(this)">Discharge</button>
-      <button class="sec planCat" data-cat="grid_charge" style="margin-top:0" onclick="planCat(this)">Grid Charging</button>
-      <button class="sec planCat" data-cat="pv_charge" style="margin-top:0" onclick="planCat(this)">Solar Charging</button>
-    </div>
-    <p class="sub" style="margin:0 0 8px">Up to two slots per day; leave blank to disable a slot.</p>
-    <div id="planRows" style="overflow-x:auto"></div>
-    <button class="primary" style="margin-top:14px" onclick="planSave()">Save Schedule</button>
-    <p class="muted" id="planMsg" style="margin:10px 0 0">Saving writes directly to the battery and verifies by read-back.</p>
+    <p class="sub" style="margin:12px 0 2px">Each type runs up to two windows a day. Pick the days a window applies to — the usual "charge 02:00–05:00 every day" is one window, seven ticks.</p>
+    <div id="planForm" style="margin-top:10px"></div>
+    <p class="muted" id="planErr" style="margin:10px 0 0;color:#F87171"></p>
+    <button class="primary" style="margin-top:14px;width:100%" onclick="planSave()">Save Schedule</button>
+    <p class="muted" id="planMsg" style="margin:10px 0 0">Saving replaces the whole schedule on the battery, and verifies by read-back.</p>
   </div>
 </div>
 <div id="lockveil"><div class="lockbox"><div class="lockspin"></div><div id="lockMsg">Writing to battery…</div></div></div>
@@ -515,31 +527,109 @@ function showView(n){
 }
 function go(n){ showView(n); if(n==='plan' && lastSn) planLoad(); if(n==='profile') profileRender(); return false; }
 
-const PLAN_DAYS = [['mon','Mon'],['tue','Tue'],['wed','Wed'],['thu','Thu'],['fri','Fri'],['sat','Sat'],['sun','Sun']];
-let _planSched = {}, _planCat = 'discharge';
-function planTimeOpts(sel){
+const PLAN_DAY_LABELS = [['mon','Mo'],['tue','Tu'],['wed','We'],['thu','Th'],['fri','Fr'],['sat','Sa'],['sun','Su']];
+const PLAN_CATS = [['discharge','Discharge','Battery powers the home'],
+                   ['grid_charge','Grid charge','Charge the battery from the grid'],
+                   ['pv_charge','Solar charge','Push solar into the battery']];
+const CAT_NAME = {discharge:'Discharge', grid_charge:'Grid charge', pv_charge:'Solar charge'};
+const ALL_DAYS = PLAN_DAY_LABELS.map(d=>d[0]);
+let _planSched = {}, _planForm = null;
+
+function planTimeSel(cat, slot, field, sel){
   let h = `<option value="">—</option>`;
-  for(let hh=0; hh<24; hh++) for(const mm of ['00','30'])
-    h += `<option ${sel===String(hh).padStart(2,'0')+':'+mm?'selected':''}>${String(hh).padStart(2,'0')}:${mm}</option>`;
-  return h;
-}
-function renderPlanRows(){
-  let h = `<table class="plan"><tr><th>Day</th><th>Slot 1 start</th><th>end</th><th>%</th><th>Slot 2 start</th><th>end</th><th>%</th></tr>`;
-  for(const [d,label] of PLAN_DAYS){
-    const wins = ((_planSched[d]||{})[_planCat]||[]);
-    h += `<tr><td>${label}</td>`;
-    for(let w=0; w<2; w++){
-      const win = wins[w]||{};
-      const [sh='07:00', sm='00'] = (win.start||'').split(':');
-      const st = win.start || '';
-      const et = win.end || '';
-      h += `<td><select data-d="${d}" data-w="${w}" data-f="start">${planTimeOpts(st)}</select></td>`
-        +  `<td><select data-d="${d}" data-w="${w}" data-f="end">${planTimeOpts(et)}</select></td>`
-        +  `<td><input class="pw" type="number" min="0" max="100" value="${win.power??100}" data-d="${d}" data-w="${w}" data-f="power"></td>`;
-    }
-    h += `</tr>`;
+  for(let hh=0; hh<24; hh++) for(const mm of ['00','15','30','45']){
+    const v = String(hh).padStart(2,'0')+':'+mm;
+    h += `<option value="${v}" ${v===sel?'selected':''}>${v}</option>`;
   }
-  $('planRows').innerHTML = h + '</table>';
+  return `<select onchange="planField('${cat}',${slot},'${field}',this.value)">${h}</select>`;
+}
+function schedToForm(sched){
+  const form = {};
+  for(const [cat] of PLAN_CATS){
+    const daysFor = {};
+    for(const day of ALL_DAYS){
+      for(const w of ((sched[day]||{})[cat]||[])){
+        const k = [w.start, w.end, w.power].join('|');
+        (daysFor[k] = daysFor[k]||[]).push(day);
+      }
+    }
+    const ranked = Object.entries(daysFor).sort((a,b)=> b[1].length - a[1].length || ALL_DAYS.indexOf(a[1][0]) - ALL_DAYS.indexOf(b[1][0]));
+    form[cat] = [0,1].map(i => i < ranked.length
+      ? (()=>{ const [s,e,p] = ranked[i][0].split('|'); return {enabled:true, start:s, end:e, power:+p, days:ranked[i][1].slice()}; })()
+      : {enabled:false, start:'', end:'', power:100, days:ALL_DAYS.slice()});
+    if(ranked.length > 2) form[cat]._overflow = ranked.length;
+  }
+  return form;
+}
+function renderPlanForm(){
+  let h = '';
+  for(const [cat,name,desc] of PLAN_CATS){
+    const slots = _planForm[cat];
+    const nWin = slots.filter(w=>w.enabled).length;
+    h += `<div class="pcard"><div class="pchead"><b>${name}</b><span class="pcwins">${nWin} window${nWin===1?'':'s'}</span></div>
+      <div class="pcsub" style="margin:-4px 0 6px">${desc}</div>`;
+    slots.forEach((w,i)=>{
+      h += `<div class="wrow${w.enabled?'':' off'}"><label class="switch"><input type="checkbox" ${w.enabled?'checked':''} onchange="planEnable('${cat}',${i},this.checked)"><span class="sl"></span></label><div class="wbody">`;
+      if(w.enabled){
+        h += `<div class="wgrid">
+            <label>Start${planTimeSel(cat,i,'start',w.start)}</label>
+            <label>End${planTimeSel(cat,i,'end',w.end)}</label>
+            <label>Power %<input type="number" min="0" max="100" value="${w.power}" onchange="planField('${cat}',${i},'power',this.value)"></label>
+          </div>
+          <div class="days">` + PLAN_DAY_LABELS.map(([d,l]) =>
+            `<button class="daychip${w.days.includes(d)?' on':''}" onclick="planDay('${cat}',${i},'${d}')">${l}</button>`).join('') + `</div>`;
+      } else {
+        h += `<div class="woff">Not used — switch on to add a ${name.toLowerCase()} window</div>`;
+      }
+      h += `</div></div>`;
+    });
+    h += `</div>`;
+  }
+  $('planForm').innerHTML = h;
+}
+function planEnable(cat,slot,on){ _planForm[cat][slot].enabled = on; renderPlanForm(); }
+function planField(cat,slot,f,v){ const w=_planForm[cat][slot];
+  w[f] = f==='power' ? Math.max(0,Math.min(100,parseInt(v)||0)) : v; }
+function planDay(cat,slot,d){ const w=_planForm[cat][slot];
+  const k = w.days.indexOf(d); k<0 ? w.days.push(d) : w.days.splice(k,1); renderPlanForm(); }
+function planBuild(){
+  const sched = {}, errors = [];
+  for(const [cat] of PLAN_CATS){
+    const slots = _planForm[cat];
+    slots.forEach((w,i)=>{
+      if(!w.enabled) return;
+      const where = `${CAT_NAME[cat]} window ${i+1}`;
+      if(!w.start || !w.end){ errors.push(`${where}: set a start and an end.`); return; }
+      if(w.end <= w.start){ errors.push(`${where}: end must be after start — windows can't cross midnight; split it into two windows instead.`); return; }
+      if(!w.days.length){ errors.push(`${where}: pick at least one day.`); return; }
+    });
+    const [a,b] = slots;
+    if(a.enabled && b.enabled && a.start && a.end && b.start && b.end
+       && a.days.some(d=>b.days.includes(d)) && a.start < b.end && b.start < a.end)
+      errors.push(`${CAT_NAME[cat]}: the two windows overlap on a shared day.`);
+    slots.forEach(w=>{
+      if(!w.enabled || !w.start || !w.end || w.end <= w.start || !w.days.length) return;
+      for(const d of w.days){
+        ((sched[d] = sched[d]||{})[cat] = sched[d][cat]||[]).push({start:w.start, end:w.end, power:w.power});
+      }
+    });
+  }
+  for(const d in sched) for(const c in sched[d]) sched[d][c].sort((x,y)=> x.start.localeCompare(y.start));
+  return {sched, errors};
+}
+function planNormalise(s){
+  const out = {};
+  for(const d of ALL_DAYS){ const cats = s[d]; if(!cats) continue;
+    for(const c of ['grid_charge','pv_charge','discharge']){
+      const ws = (cats[c]||[]).map(w=>`${w.start}-${w.end}@${w.power}`).sort();
+      if(ws.length) (out[d]=out[d]||{})[c] = ws.join(',');
+    } }
+  return JSON.stringify(out);
+}
+function planSummary(s){
+  let days = 0, wins = 0;
+  for(const d in s){ let n = 0; for(const c in s[d]) n += s[d][c].length; if(n){ days++; wins += n; } }
+  return wins ? `${days} day${days===1?'':'s'}, ${wins} window${wins===1?'':'s'}` : 'empty';
 }
 const PLAN_MODES = [[1,'Auto'],[2,'Semi-Auto'],[3,'Manual TOU']];
 let _planMode = 0;
@@ -560,9 +650,13 @@ async function planLoad(){
     planRenderMode();
     const s = await api('/api/schedule?sn='+lastSn, null, 'GET');
     _planSched = s.schedule || {};
-    $('planMsg').textContent = 'Schedule loaded from battery.';
-  }catch(e){ $('planMsg').textContent = 'Load failed: ' + (e.message||e); _planSched = {}; }
-  renderPlanRows();
+    _planForm = schedToForm(_planSched);
+    renderPlanForm();
+    const note = _planMode===3 ? '' : ' The schedule below is what the battery holds right now (it only runs in Manual TOU).';
+    const over = PLAN_CATS.filter(([c])=>_planForm[c]._overflow)
+      .map(([c])=>`Battery holds more than two ${CAT_NAME[c]} windows — the form shows the two most-used; saving will replace them.`).join(' ');
+    $('planMsg').textContent = `Schedule on battery: ${planSummary(_planSched)}.${note} ${over}`.trim();
+  }catch(e){ $('planMsg').textContent = 'Load failed: ' + (e.message||e); _planSched = {}; _planForm = schedToForm({}); renderPlanForm(); }
 }
 async function planSetMode(code){
   if(code === _planMode) return;
@@ -574,41 +668,24 @@ async function planSetMode(code){
     if(!r.ok) throw new Error('read-back mismatch: '+r.actual);
     _planMode = code; planRenderMode();
     $('planMsg').textContent = code===3
-      ? 'TOU mode enabled (written & verified ✓)'
+      ? 'TOU mode enabled (written & verified ✓). The time windows below run on the battery from now on.'
       : 'Schedule off — battery in '+(PLAN_MODES.find(m=>m[0]===code)[1])+' mode ✓';
   }catch(e){ $('planMsg').textContent = 'Mode switch failed: ' + (e.message||e); }
   finally{ uiUnlock(); }
 }
-function planCat(btn){
-  document.querySelectorAll('.planCat').forEach(b=>b.classList.remove('on'));
-  btn.classList.add('on'); _planCat = btn.dataset.cat; renderPlanRows();
-}
 async function planSave(){
-  const cur = {};
-  document.querySelectorAll('#planRows select, #planRows input').forEach(el=>{
-    const {d,w,f} = el.dataset;
-    const arr = cur[d] = cur[d] || [{},{}];
-    const slot = arr[w] = arr[w] || {};
-    slot[f] = f==='power' ? Math.max(0,Math.min(100,parseInt(el.value)||0)) : el.value;
-  });
-  const winsByDay = {};
-  for(const d in cur){
-    const wins = cur[d].filter(w=>w && w.start && w.end && w.start!==w.end);
-    if(wins.length) winsByDay[d] = wins;
-  }
-  const sched = JSON.parse(JSON.stringify(_planSched||{}));
-  for(const d of PLAN_DAYS.map(x=>x[0])){
-    sched[d] = sched[d] || {};
-    if(winsByDay[d]) sched[d][_planCat] = winsByDay[d];
-    if(!Object.keys(sched[d]).length) delete sched[d];
-  }
+  $('planErr').textContent = '';
+  const {sched, errors} = planBuild();
+  if(errors.length){ $('planErr').textContent = errors[0]; return; }
+  if(planNormalise(sched) === planNormalise(_planSched)){
+    $('planMsg').textContent = 'Nothing changed — the battery already holds this schedule.'; return; }
   $('planMsg').textContent = 'Writing to battery…';
   uiLock('Writing schedule to the battery — please wait');
   try{
     const r = await api('/api/schedule', {sn:lastSn, schedule:sched});
     if(!r.ok) throw new Error('Read-back mismatch, retry (registers '+r.mismatch.join(',')+')');
-    _planSched = sched; renderPlanRows();
-    $('planMsg').textContent = 'Schedule written to battery and verified ✓';
+    _planSched = sched; _planForm = schedToForm(sched); renderPlanForm();
+    $('planMsg').textContent = `Written to battery and verified ✓ — now holding ${planSummary(sched)}.`;
   }catch(e){ $('planMsg').textContent = 'Save failed: ' + (e.message||e); }
   finally{ uiUnlock(); }
 }
