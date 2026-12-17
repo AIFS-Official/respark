@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ReSpark — 電池續航服務</title>
-<meta name="description" content="Homepower 電池的免費雲端服務：註冊、綁定、搬遷，24/7 上線。">
+<title>ReSpark — Battery cloud service</title>
+<meta name="description" content="Homepower Free cloud service for your battery: sign up, bind, migrate, online 24/7.">
 <link rel="icon" href="/icon-192.png?v=2">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
 <link rel="manifest" href="/manifest.json?v=2">
@@ -150,57 +150,57 @@ footer a{color:var(--ink3)}
   <div class="wordmark">Re<b>Spark</b></div>
   <div class="hspacer"></div>
   <div class="gearwrap hidden" id="gearwrap">
-    <button class="gear" aria-label="選單" aria-expanded="false" onclick="event.stopPropagation();var g=document.getElementById('gmenu');var o=g.classList.toggle('open');this.setAttribute('aria-expanded',o)">&#9881;</button>
+    <button class="gear" aria-label="Menu" aria-expanded="false" onclick="event.stopPropagation();var g=document.getElementById('gmenu');var o=g.classList.toggle('open');this.setAttribute('aria-expanded',o)">&#9881;</button>
     <div class="gmenu" id="gmenu">
       <a href="#" id="m-dash" onclick="return go('dash')">Dashboard</a>
-      <a href="#" id="m-set" onclick="return go('set')">設定</a>
-      <a href="#" id="m-don" onclick="return go('don')">捐款</a>
-      <a href="#" id="m-plan" onclick="return go('plan')">時段表</a>
+      <a href="#" id="m-set" onclick="return go('set')">Settings</a>
+      <a href="#" id="m-don" onclick="return go('don')">Donate</a>
+      <a href="#" id="m-plan" onclick="return go('plan')">Schedule</a>
       <div class="gsep"></div>
       <div class="gwho" id="me"></div>
-      <a href="#" id="logout" onclick="logout();return false">登出</a>
+      <a href="#" id="logout" onclick="logout();return false">Sign out</a>
     </div>
   </div>
 </header>
 
 <div class="rail hidden" id="rail">
-  <div class="stp" id="s1"><span class="num">1</span><span class="lbl">驗證信箱</span></div><span class="conn" id="c1"></span>
-  <div class="stp" id="s2"><span class="num">2</span><span class="lbl">綁定電池</span></div><span class="conn" id="c2"></span>
-  <div class="stp" id="s3"><span class="num">3</span><span class="lbl">搬移雲端</span></div>
+  <div class="stp" id="s1"><span class="num">1</span><span class="lbl">Verify Email</span></div><span class="conn" id="c1"></span>
+  <div class="stp" id="s2"><span class="num">2</span><span class="lbl">Bind Battery</span></div><span class="conn" id="c2"></span>
+  <div class="stp" id="s3"><span class="num">3</span><span class="lbl">Cloud Migration</span></div>
 </div>
 
 <div class="card" id="auth">
-  <h2>開始使用</h2>
-  <p class="sub">將 Homepower 電池接上 ReSpark 雲端。免費，無需訂閱。</p>
+  <h2>Get started</h2>
+  <p class="sub">Bring your Homepower battery to the ReSpark cloud. Free, no subscription.</p>
   <label>Email</label>
   <input id="email" type="email" placeholder="you@example.com" autocomplete="email">
-  <label>密碼</label>
-  <input id="pw" type="password" placeholder="至少 8 碼" autocomplete="current-password">
-  <button onclick="reg()">建立帳號</button>
-  <button class="sec" onclick="login()">既有帳號登入</button>
+  <label>Password</label>
+  <input id="pw" type="password" placeholder="min 8 chars" autocomplete="current-password">
+  <button onclick="reg()">Create account</button>
+  <button class="sec" onclick="login()">Sign in</button>
   <div id="msg"></div>
-  <p class="sub" style="margin:12px 0 0">註冊即同意<a href="/legal/terms">條款</a>・<a href="/legal/privacy">隱私</a>・<a href="/legal/donations">捐款說明</a>。與 Energizer／Homepower 無隸屬關係。</p>
+  <p class="sub" style="margin:12px 0 0">By registering you agree to the <a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <a href="/legal/donations">Donation notes</a>. Not affiliated with Energizer / Homepower.</p>
 </div>
 
 <div class="card hidden" id="vbox">
-  <h2>驗證信箱</h2>
-  <p class="sub">驗證信已寄至 <strong id="vmail" style="word-break:break-all;color:var(--ink)"></strong>，請輸入信中的 6 位驗證碼。</p>
+  <h2>Verify Email</h2>
+  <p class="sub">Verification email sent to <strong id="vmail" style="word-break:break-all;color:var(--ink)"></strong>, enter the 6-digit code from the email.</p>
   <div class="pin" id="pin"></div>
-  <button id="vbtn" onclick="enterV()" disabled>確認驗證</button>
-  <button class="txt" id="resendbtn" onclick="resendV()">重新發送驗證信</button>
+  <button id="vbtn" onclick="enterV()" disabled>Confirm</button>
+  <button class="txt" id="resendbtn" onclick="resendV()">Resend verification code</button>
 </div>
 
 <div class="card hidden" id="claimbox">
-  <h2>連結設備</h2>
-  <p class="sub">序號印在 Gateway 機壳底部（8–16 位數字）。</p>
+  <h2>Add device</h2>
+  <p class="sub">The serial is printed on the bottom of the Gateway case (8–16 digits).</p>
   <div class="row">
-    <input id="sn" inputmode="numeric" placeholder="例：2009XXXXXX" style="margin-top:10px">
-    <button style="width:auto;margin-top:10px" onclick="claim()">綁定</button>
+    <input id="sn" inputmode="numeric" placeholder="e.g. 2009XXXXXX" style="margin-top:10px">
+    <button style="width:auto;margin-top:10px" onclick="claim()">Bind</button>
   </div>
 </div>
 
 <div class="card hidden" id="devbox">
-  <h2>設備</h2>
+  <h2>Devices</h2>
   <div id="devlist" style="margin:8px 0 6px"></div>
   <div id="actions"></div>
 </div>
@@ -218,56 +218,56 @@ footer a{color:var(--ink3)}
         </div>
       </div>
       <div class="batt-pct" id="socnum">--</div>
-      <div class="batt-cap">剩餘電量</div>
+      <div class="batt-cap">State of Charge</div>
     </div>
     <div class="batt-stats">
       <div class="row" style="justify-content:space-between;margin:0 0 4px">
-        <span class="pill idle" id="runstate">等待數據</span>
+        <span class="pill idle" id="runstate">Waiting for data</span>
         <span class="small" style="color:var(--ink3);font-size:11px" id="teleinfo"></span>
       </div>
-      <div class="srow"><span class="k">太陽能</span><span class="v sun" id="k_pv">--</span></div>
-      <div class="srow"><span class="k">電池功率</span><span class="v" id="k_batt">--</span></div>
-      <div class="srow"><span class="k">電網</span><span class="v" id="k_grid">--</span></div>
-      <div class="srow"><span class="k">備援電路載重</span><span class="v" id="k_backup">--</span></div>
-      <div class="srow"><span class="k">今日 太陽能／賣電</span><span class="v dim" id="k_day">--</span></div>
+      <div class="srow"><span class="k">Solar</span><span class="v sun" id="k_pv">--</span></div>
+      <div class="srow"><span class="k">Battery Power</span><span class="v" id="k_batt">--</span></div>
+      <div class="srow"><span class="k">Grid</span><span class="v" id="k_grid">--</span></div>
+      <div class="srow"><span class="k">Backup Circuit Load</span><span class="v" id="k_backup">--</span></div>
+      <div class="srow"><span class="k">Today solar / sold</span><span class="v dim" id="k_day">--</span></div>
     </div>
   </div>
-  <details class="more"><summary>更多數據</summary>
-    <table class="tele"><tbody id="telebody"><tr><td class="small">等待數據——電池每個週期自動回報。</td></tr></tbody></table>
+  <details class="more"><summary>More data</summary>
+    <table class="tele"><tbody id="telebody"><tr><td class="small">Waiting for data — the battery reports automatically each cycle.</td></tr></tbody></table>
   </details>
 </div>
 
 <div class="card hidden" id="subbox">
-  <h2>支持這個專案</h2>
-  <p class="sub">服務免費運作，伺服器與郵件由維護者自付。若覺得有用，歡迎一次性支持。</p>
+  <h2>Support this project</h2>
+  <p class="sub">The service runs free; servers and mail are paid out of pocket. If it helps you, a one-off support is appreciated.</p>
   <div id="subbtns"></div>
 </div>
 
 <div class="view" id="v-dash"></div>
 <div class="view" id="v-set"></div>
-<div class="card hidden" id="ctrlbox"><h3>電池設定</h3><div id="ctrlBody"></div><p class="muted" id="ctrlMsg">設定會直接寫入電池（1-2 秒內生效並自動回讀驗證）。</p></div>
+<div class="card hidden" id="ctrlbox"><h3>Battery Settings</h3><div id="ctrlBody"></div><p class="muted" id="ctrlMsg">Settings are written straight to the battery (applied in 1-2 s, verified by read-back).</p></div>
 <div class="view" id="v-don"></div>
 <div class="view" id="v-plan"></div>
 <div class="card hidden" id="planbox">
-  <h2>時段表</h2>
+  <h2>Schedule</h2>
   <div class="row" style="justify-content:space-between;align-items:center;margin:12px 0 2px">
-    <div><b>啟用時段表</b><p class="sub" style="margin:2px 0 0">固定電費方案請關閉（關閉＝自動模式，不按時段充放）。</p></div>
+    <div><b>Enable time-of-use schedule</b><p class="sub" style="margin:2px 0 0">Turn this off on a flat tariff (off = automatic mode, no time-based charge/discharge).</p></div>
     <label class="switch"><input type="checkbox" id="planOn" onchange="planToggle(this)"><span class="sl"></span></label>
   </div>
   <div id="planEdit" style="display:none">
     <div class="row" style="gap:8px;margin:14px 0 6px;flex-wrap:wrap">
-      <button class="sec planCat on" data-cat="discharge" style="margin-top:0" onclick="planCat(this)">放電時段</button>
-      <button class="sec planCat" data-cat="grid_charge" style="margin-top:0" onclick="planCat(this)">市電充電</button>
-      <button class="sec planCat" data-cat="pv_charge" style="margin-top:0" onclick="planCat(this)">太陽能充電</button>
+      <button class="sec planCat on" data-cat="discharge" style="margin-top:0" onclick="planCat(this)">Discharge</button>
+      <button class="sec planCat" data-cat="grid_charge" style="margin-top:0" onclick="planCat(this)">Grid Charging</button>
+      <button class="sec planCat" data-cat="pv_charge" style="margin-top:0" onclick="planCat(this)">Solar Charging</button>
     </div>
-    <p class="sub" style="margin:0 0 8px">每天最多兩個時段；留空＝該時段不啟用。</p>
+    <p class="sub" style="margin:0 0 8px">Up to two slots per day; leave blank to disable a slot.</p>
     <div id="planRows" style="overflow-x:auto"></div>
-    <button class="primary" style="margin-top:14px" onclick="planSave()">儲存時段表</button>
-    <p class="muted" id="planMsg" style="margin:10px 0 0">儲存會直接寫入電池並自動回讀驗證。</p>
+    <button class="primary" style="margin-top:14px" onclick="planSave()">Save Schedule</button>
+    <p class="muted" id="planMsg" style="margin:10px 0 0">Saving writes directly to the battery and verifies by read-back.</p>
   </div>
 </div>
 <footer>
-  <a href="/legal/terms">條款</a> · <a href="/legal/privacy">隱私</a> · <a href="/legal/donations">捐款說明</a> · support@respark.cc
+  <a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <a href="/legal/donations">Donation notes</a> · support@respark.cc
 </footer>
 </main>
 
@@ -289,7 +289,7 @@ async function api(path, body, method){
   const r = await fetch(path, {method: method||(body!==undefined?'POST':'GET'),
     headers:{'content-type':'application/json', ...(tok?{'authorization':'Bearer '+tok}:{})},
     body: body!==undefined && (method||'POST')!=='GET' ? JSON.stringify(body) : undefined});
-  if(r.status===401){ localStorage.removeItem('respark_tok'); tok=''; throw new Error('請重新登入'); }
+  if(r.status===401){ localStorage.removeItem('respark_tok'); tok=''; throw new Error('Please sign in again'); }
   const d = await r.json().catch(()=>({}));
   if(!r.ok) throw new Error(d.detail ? (typeof d.detail==='string'?d.detail:JSON.stringify(d.detail)) : 'HTTP '+r.status);
   return d;
@@ -313,7 +313,7 @@ async function afterLogin(){
     if(!me.verified){
       $('vbox').classList.remove('hidden'); $('vmail').textContent = me.email;
       buildPin(); boxFocus();
-      $('me').textContent = ''; $('logout').textContent = '改信箱';
+      $('me').textContent = ''; $('logout').textContent = 'Change email';
       rail(1);
       try{ await api('/api/verify-send', null, 'POST'); }catch(e){}
       if(!window._vpoll){ window._vpoll = setInterval(async()=>{
@@ -324,7 +324,7 @@ async function afterLogin(){
     }
     if(window._vpoll){ clearInterval(window._vpoll); window._vpoll=null; }
     $('vbox').classList.add('hidden');
-    $('me').textContent = me.email; $('logout').textContent = '登出';
+    $('me').textContent = me.email; $('logout').textContent = 'Sign out';
     $('claimbox').classList.remove('hidden'); $('devbox').classList.remove('hidden');
     const d = await api('/api/devices', null, 'GET');
     const claimed = d.devices.length > 0;
@@ -332,22 +332,22 @@ async function afterLogin(){
     $('claimbox').classList.toggle('hidden', claimed);
     let allMig = claimed, migratedSn = null;
     $('devlist').innerHTML = d.devices.map(dv=>{
-      let pill = dv.migrated ? '<span class="pill live">ReSpark</span>' : '<span class="pill warn">原廠雲</span>';
+      let pill = dv.migrated ? '<span class="pill live">ReSpark</span>' : '<span class="pill warn">Vendor Cloud</span>';
       if(dv.last_seen){ const age = Math.round(Date.now()/1000 - dv.last_seen);
-        if(age > 300) pill = '<span class="pill idle">離線 ' + Math.round(age/60) + ' 分鐘</span>'; }
-      else pill = '<span class="pill idle">未上線</span>';
+        if(age > 300) pill = '<span class="pill idle">Offline ' + Math.round(age/60) + ' min</span>'; }
+      else pill = '<span class="pill idle">Offline</span>';
       if(dv.migrated) migratedSn = dv.sn;
       else allMig = false;
-      const name = dv.model==='gateway' ? '充電器 Gateway' : '電池 Battery';
-      return `<div class="kv"><span>${name}　<b>${dv.sn}</b></span>${pill}</div>`;
-    }).join('') || '<p class="small">尚未綁定設備。</p>';
+      const name = dv.model==='gateway' ? 'Gateway' : 'Battery';
+      return `<div class="kv"><span>${name} <b>${dv.sn}</b></span>${pill}</div>`;
+    }).join('') || '<p class="small">No devices bound yet.</p>';
     $('actions').innerHTML = '';
     d.devices.filter(x=>!x.migrated).forEach(dv=>{
-      $('actions').innerHTML += `<button onclick="migrate('${dv.sn}')">搬移到 ReSpark 雲端</button>`; });
+      $('actions').innerHTML += `<button onclick="migrate('${dv.sn}')">Migrate to ReSpark Cloud</button>`; });
     if(allMig){
       allMigFlag = true;
       renderSub();
-      d.devices.forEach(dv=>{ $('actions').innerHTML += `<button class="sec" onclick="rollback('${dv.sn}')">回到原廠雲端</button>`; });
+      d.devices.forEach(dv=>{ $('actions').innerHTML += `<button class="sec" onclick="rollback('${dv.sn}')">Return to vendor cloud</button>`; });
       rail(4);
       $('gearwrap').classList.remove('hidden');
       showView('dash');
@@ -377,7 +377,7 @@ function showView(n){
 }
 function go(n){ showView(n); if(n==='plan' && lastSn) planLoad(); return false; }
 
-const PLAN_DAYS = [['mon','週一'],['tue','週二'],['wed','週三'],['thu','週四'],['fri','週五'],['sat','週六'],['sun','週日']];
+const PLAN_DAYS = [['mon','Mon'],['tue','Tue'],['wed','Wed'],['thu','Thu'],['fri','Fri'],['sat','Sat'],['sun','Sun']];
 let _planSched = {}, _planCat = 'discharge', _planOn = false;
 function planTimeOpts(sel){
   let h = `<option value="">—</option>`;
@@ -386,7 +386,7 @@ function planTimeOpts(sel){
   return h;
 }
 function renderPlanRows(){
-  let h = `<table class="plan"><tr><th>日</th><th>時段1 起</th><th>迄</th><th>功率%</th><th>時段2 起</th><th>迄</th><th>功率%</th></tr>`;
+  let h = `<table class="plan"><tr><th>Day</th><th>Slot 1 start</th><th>end</th><th>%</th><th>Slot 2 start</th><th>end</th><th>%</th></tr>`;
   for(const [d,label] of PLAN_DAYS){
     const wins = ((_planSched[d]||{})[_planCat]||[]);
     h += `<tr><td>${label}</td>`;
@@ -405,7 +405,7 @@ function renderPlanRows(){
 }
 async function planLoad(){
   $('planbox').classList.remove('hidden');
-  $('planMsg').textContent = '讀取電池時段表…';
+  $('planMsg').textContent = 'Reading schedule from battery…';
   try{
     const d = await api('/api/state?sn='+lastSn, null, 'GET');
     const mode = (d.holding||[]).find(x=>x.key==='mode');
@@ -414,19 +414,19 @@ async function planLoad(){
     $('planEdit').style.display = _planOn ? '' : 'none';
     const s = await api('/api/schedule?sn='+lastSn, null, 'GET');
     _planSched = s.schedule || {};
-    $('planMsg').textContent = '時段表已從電池讀取。';
-  }catch(e){ $('planMsg').textContent = '讀取失敗：' + (e.message||e); _planSched = {}; }
+    $('planMsg').textContent = 'Schedule loaded from battery.';
+  }catch(e){ $('planMsg').textContent = 'Load failed: ' + (e.message||e); _planSched = {}; }
   renderPlanRows();
 }
 async function planToggle(cb){
-  $('planMsg').textContent = '寫入模式…';
+  $('planMsg').textContent = 'Writing mode…';
   try{
     const r = await api('/api/control', {sn:lastSn, key:'mode', value: cb.checked?'manual':'auto'});
-    if(!r.ok) throw new Error('回讀不符：'+r.actual);
+    if(!r.ok) throw new Error('Read-back mismatch: '+r.actual);
     _planOn = cb.checked;
     $('planEdit').style.display = _planOn ? '' : 'none';
-    $('planMsg').textContent = _planOn ? '時段模式已啟用（寫入並回讀驗證 ✓）' : '已關閉時段表，電池回到自動模式 ✓';
-  }catch(e){ cb.checked = !_planOn; $('planMsg').textContent = '模式切換失敗：' + (e.message||e); }
+    $('planMsg').textContent = _planOn ? 'TOU mode enabled (written & verified ✓)' : 'Schedule off — battery back to automatic mode ✓';
+  }catch(e){ cb.checked = !_planOn; $('planMsg').textContent = 'Mode switch failed: ' + (e.message||e); }
 }
 function planCat(btn){
   document.querySelectorAll('.planCat').forEach(b=>b.classList.remove('on'));
@@ -451,29 +451,29 @@ async function planSave(){
     if(winsByDay[d]) sched[d][_planCat] = winsByDay[d];
     if(!Object.keys(sched[d]).length) delete sched[d];
   }
-  $('planMsg').textContent = '寫入電池…';
+  $('planMsg').textContent = 'Writing to battery…';
   try{
     const r = await api('/api/schedule', {sn:lastSn, schedule:sched});
-    if(!r.ok) throw new Error('回讀不符，請重試（寄存器 '+r.mismatch.join(',')+'）');
+    if(!r.ok) throw new Error('Read-back mismatch, retry (registers '+r.mismatch.join(',')+')');
     _planSched = sched; renderPlanRows();
-    $('planMsg').textContent = '時段表已寫入電池並回讀驗證 ✓';
-  }catch(e){ $('planMsg').textContent = '儲存失敗：' + (e.message||e); }
+    $('planMsg').textContent = 'Schedule written to battery and verified ✓';
+  }catch(e){ $('planMsg').textContent = 'Save failed: ' + (e.message||e); }
 }
 document.addEventListener('click', function(){ const g=$('gmenu'); if(g){ g.classList.remove('open'); const b=document.querySelector('.gear'); if(b) b.setAttribute('aria-expanded','false'); } });
 let teleTimer = null, lastSn = null;
 const GROUPS = [
-  [['soc','剩餘電量'],['pv_w','太陽能功率'],['mode','運行模式'],['chg_set','充電功率設定']],
-  [['chg_ac_w','充電功率 (AC)'],['dis_ac_w','放電功率 (AC)'],['chg_dc_w','充電功率 (DC)'],['dis_dc_w','放電功率 (DC)']],
-  [['pv_w','太陽能功率'],['import_w','市電輸入'],['export_w','市電輸出'],['backup_w','備援電路']],
-  [['pack_v','電池電壓'],['ac_v','交流電壓'],['hz','市電頻率'],['batt_t','電池溫度'],['inv_t','逆變器溫度']],
-  [['pv_kwh','今日太陽能'],['chg_kwh','今日充電'],['dis_kwh','今日放電'],['import_kwh','今日輸入'],['export_kwh','今日輸出']],
+  [['soc','State of Charge'],['pv_w','Solar Power'],['mode','Operating Mode'],['chg_set','Charge Power Setpoint']],
+  [['chg_ac_w','Charge Power (AC)'],['dis_ac_w','Discharge Power (AC)'],['chg_dc_w','Charge Power (DC)'],['dis_dc_w','Discharge Power (DC)']],
+  [['pv_w','Solar Power'],['import_w','Grid Import'],['export_w','Grid Export'],['backup_w','Backup Circuit']],
+  [['pack_v','Battery Voltage'],['ac_v','AC Voltage'],['hz','Grid Frequency'],['batt_t','Battery Temp'],['inv_t','Inverter Temp']],
+  [['pv_kwh','Solar Today'],['chg_kwh','Charge Today'],['dis_kwh','Discharge Today'],['import_kwh','Grid Import Today'],['export_kwh','Grid Export Today']],
 ];
 const CTRL_DEFS = [
-  {key:'mode', label:'運行模式', type:'mode', opts:[['auto','自動'],['semi','半自動'],['manual','手動時段(TOU)']]},
-  {key:'max_soc', label:'充電上限 %', min:20, max:100},
-  {key:'reserve_on', label:'並網保留下限 %', min:0, max:100},
-  {key:'reserve_off', label:'離網保留 %', min:0, max:100},
-  {key:'excess', label:'餘電輸出 %', min:0, max:100},
+  {key:'mode', label:'Operating Mode', type:'mode', opts:[['auto','Auto'],['semi','Semi-Auto'],['manual','Manual TOU']]},
+  {key:'max_soc', label:'Max Charge %', min:20, max:100},
+  {key:'reserve_on', label:'Grid Reserve Low %', min:0, max:100},
+  {key:'reserve_off', label:'Off-grid Reserve %', min:0, max:100},
+  {key:'excess', label:'Excess Export %', min:0, max:100},
 ];
 let _ctrlEdited = 0, _ctrlLast = '';
 function renderCtrl(d){
@@ -489,7 +489,7 @@ function renderCtrl(d){
     const v = cur[def.key];
     if(v===undefined) continue;
     if(def.type==='mode'){
-      h += `<p><b>${def.label}</b>（現值：${(d.holding.find(x=>x.key==='mode')||{}).text||v}）</p><p>`;
+      h += `<p><b>${def.label}</b>(current: ${(d.holding.find(x=>x.key==='mode')||{}).text||v})</p><p>`;
       for(const [code,name] of def.opts)
         h += `<button class="btn sm" style="margin-right:6px" onclick="saveCtrl('mode','${code}')">${name}</button>`;
       h += `</p>`;
@@ -505,13 +505,13 @@ function renderCtrl(d){
 async function saveCtrl(key, value){
   if(!lastSn) return;
   _ctrlEdited = Date.now();
-  $('ctrlMsg').textContent = '寫入中…';
+  $('ctrlMsg').textContent = 'Writing…';
   try{
     const r = await api('/api/control', {sn:lastSn, key, value});
     $('ctrlMsg').textContent = r.ok
-      ? `已生效並回讀驗證 ✓（寄存器 ${r.reg} = ${r.actual}）`
-      : `寫入未確認：期望 ${r.expected}，回讀 ${r.actual===null?'無回應':r.actual}`;
-  }catch(e){ $('ctrlMsg').textContent = '寫入失敗：' + (e.message||e); }
+      ? `Applied and verified ✓ (register ${r.reg} = ${r.actual})`
+      : `Write not confirmed: expected ${r.expected}, read back ${r.actual===null?'No response':r.actual}`;
+  }catch(e){ $('ctrlMsg').textContent = 'Write failed: ' + (e.message||e); }
 }
 
 async function startTele(sn, force){
@@ -523,7 +523,7 @@ async function startTele(sn, force){
     try{
       const d = await api('/api/state?sn='+sn, null, 'GET');
       const byKey = {}; d.fields.forEach(f=>byKey[f.key]=f.value);
-      $('teleinfo').textContent = d.ts ? '更新於 '+new Date(d.ts*1000).toLocaleTimeString() : '';
+      $('teleinfo').textContent = d.ts ? 'Updated '+new Date(d.ts*1000).toLocaleTimeString() : '';
       const raw = parseInt(byKey.soc||'0',10);
       const pct = isNaN(raw)?0:Math.max(0,Math.min(100,raw));
       const lvl = pct<=10?' low':pct<=20?' mid':'';
@@ -536,22 +536,22 @@ async function startTele(sn, force){
       const charging = cw>30, discharging = dw>30;
       $('bbolt').classList.toggle('hidden', !charging);
       ['bub1','bub2','bub3'].forEach(id=> $(id).style.display = charging?'block':'none');
-      let st='待機', cls='idle';
-      if(!d.ts){ st='等待數據'; }
-      else if(charging){ st='充電中'; cls='live'; }
-      else if(discharging){ st='放電中'; cls='live'; }
+      let st='Idle', cls='idle';
+      if(!d.ts){ st='Waiting for data'; }
+      else if(charging){ st='Charging'; cls='live'; }
+      else if(discharging){ st='Discharging'; cls='live'; }
       const rs=$('runstate'); rs.textContent=st; rs.className='pill '+cls;
       $('k_batt').textContent = !d.ts ? '--' : charging ? '+'+cw.toFixed(0)+' W' : discharging ? '−'+dw.toFixed(0)+' W' : '0 W';
       const ex = parseFloat(byKey.export_w)||0, imp = parseFloat(byKey.import_w)||0;
-      $('k_grid').textContent = !d.ts ? '--' : ex>30 ? '賣電 '+ex.toFixed(0)+' W' : imp>30 ? '買電 '+imp.toFixed(0)+' W' : '待機';
+      $('k_grid').textContent = !d.ts ? '--' : ex>30 ? 'Sell '+ex.toFixed(0)+' W' : imp>30 ? 'Buy '+imp.toFixed(0)+' W' : 'Idle';
       $('k_pv').textContent = d.ts ? (byKey.pv_w||'--') : '--';
       $('k_backup').textContent = d.ts ? (byKey.backup_w||'--') : '--';
-      $('k_day').textContent = d.ts ? ((byKey.pv_kwh||'--') + '／' + (byKey.export_kwh||'--')) : '--';
+      $('k_day').textContent = d.ts ? ((byKey.pv_kwh||'--') + ' / ' + (byKey.export_kwh||'--')) : '--';
       $('telebody').innerHTML = GROUPS.map(g=>g.map(k=>{
         const f = d.fields.find(x=>x.key===k[0]);
         return f ? `<tr><td>${k[1]}</td><td class="v">${f.value}</td></tr>` : '';
       }).join('')).join('');
-      if(!d.fields.length) $('telebody').innerHTML = '<tr><td class="small">等待電池回報寄存器數據——搬移後第一个回報週期内會出現。</td></tr>';
+      if(!d.fields.length) $('telebody').innerHTML = '<tr><td class="small">Waiting for the battery to report registers — expect it within the first cycle after migration.</td></tr>';
       renderCtrl(d);
     }catch(e){}
   };
@@ -565,7 +565,7 @@ function watchTerminal(sn, wantMig){
   if(watchTimer) clearInterval(watchTimer);
   const check = async () => {
     if(Date.now() - t0 > 300000){ clearInterval(watchTimer); busy(0);
-      say(wantMig?'逾時：設備未回應，請確認供電後再試一次':'回滾逾時，請再試一次'); return; }
+      say(wantMig?'Timeout: device not responding — check its power and retry':'Rollback timed out, please retry'); return; }
     try{
       const d = await api('/api/devices', null, 'GET');
       const dv = d.devices.find(x=>x.sn===sn);
@@ -573,7 +573,7 @@ function watchTerminal(sn, wantMig){
         clearInterval(watchTimer); busy(0);
         if(!wantMig && teleTimer){ clearInterval(teleTimer); teleTimer=null; $('telebox').classList.add('hidden'); }
         afterLogin();
-        say(wantMig ? '搬移完成，電池已接上 ReSpark。' : '已回到原廠雲端。', 1);
+        say(wantMig ? 'Migration complete — your battery now talks to ReSpark.' : 'Back on the vendor cloud.', 1);
       }
     }catch(e){}
   };
@@ -581,12 +581,12 @@ function watchTerminal(sn, wantMig){
 }
 async function migrate(sn){
   busy(1); try{ await api('/api/migrate',{sn}); }catch(e){ say(e.message); busy(0); return; }
-  say('指令已排程，設備約 60 秒內取件——處理中請勿重新整理。');
+  say('Command queued — the device picks it up within ~60 s. Do not refresh while processing.');
   watchTerminal(sn, true);
 }
 async function rollback(sn){
   busy(1); try{ await api('/api/rollback',{sn}); }catch(e){ say(e.message); busy(0); return; }
-  say('回滾指令已排程，處理中…');
+  say('Rollback queued, processing…');
   watchTerminal(sn, false);
 }
 function buildPin(){
@@ -617,17 +617,17 @@ function buildPin(){
 function pinCode(){ return [...$('pin').children].map(i=>i.value).join(''); }
 async function enterV(){
   const c = pinCode();
-  if(c.length!==6){ say('請輸入完整的 6 位驗證碼'); return; }
+  if(c.length!==6){ say('Please enter the full 6-digit code'); return; }
   busy(1); try{ await api('/api/verify',{code:c}); afterLogin(); }catch(e){ say(e.message); busy(0); }
 }
 let resendTimer=null;
 async function resendV(){
   try{ await api('/api/verify-send', null, 'POST'); }catch(e){ say(e.message); return; }
-  say('驗證信已重新發送。', 1);
+  say('Verification email resent.', 1);
   let n=60; const b=$('resendbtn'); b.disabled=true;
   if(resendTimer) clearInterval(resendTimer);
-  resendTimer = setInterval(()=>{ n--; b.textContent = `重新發送驗證信（${n}s）`;
-    if(n<=0){ clearInterval(resendTimer); b.disabled=false; b.textContent='重新發送驗證信'; } }, 1000);
+  resendTimer = setInterval(()=>{ n--; b.textContent = `Resend code (${n}s)`;
+    if(n<=0){ clearInterval(resendTimer); b.disabled=false; b.textContent='Resend verification code'; } }, 1000);
 }
 
 async function renderSub(){
@@ -636,20 +636,20 @@ async function renderSub(){
     '<div class="row"><button class="sec" style="margin-top:0" onclick="donate(5)">AUD 5</button>'+
     '<button class="sec" style="margin-top:0" onclick="donate(10)">AUD 10</button>'+
     '<button class="sec" style="margin-top:0" onclick="donate(20)">AUD 20</button></div>'+
-    '<div class="row" style="margin-top:8px"><input id="damt" type="number" min="1" max="200" placeholder="自訂金額" style="flex:1">'+
-    '<button class="sec" style="width:auto;margin-top:0" onclick="donate(1*$(\'damt\').value||0)">支持</button></div>'+
-    '<p class="sub" style="margin:10px 0 0">一次性自願捐款：不自動扣款、不續費、不設退款。明細見<a href="/legal/donations">捐款說明</a>。</p>';
+    '<div class="row" style="margin-top:8px"><input id="damt" type="number" min="1" max="200" placeholder="Custom amount" style="flex:1">'+
+    '<button class="sec" style="width:auto;margin-top:0" onclick="donate(1*$(\'damt\').value||0)">Support</button></div>'+
+    '<p class="sub" style="margin:10px 0 0">One-time voluntary donations: no auto-charge, no renewal, no refunds. Details: <a href="/legal/donations">Donation notes</a>.</p>';
 }
 async function donate(a){
-  if(!a || a<1){ say('請選擇金額'); return; }
+  if(!a || a<1){ say('Please choose an amount'); return; }
   busy(1); try{ const d = await api('/api/donate',{amount:a}); location=d.url; }catch(e){ say(e.message); busy(0); }
 }
 
 function boxFocus(){ const p=$('pin'); if(p.children.length) p.children[0].focus(); }
 if(tok) afterLogin(); else rail(0);
 mountViews();
-if(location.search.includes('sub=ok')) setTimeout(()=>say('捐款已送達，感謝支持。', 1), 300);
-if(location.search.includes('sub=cancel')) setTimeout(()=>say('已返回，捐款隨時歡迎。', 1), 300);
+if(location.search.includes('sub=ok')) setTimeout(()=>say('Donation received, thank you!', 1), 300);
+if(location.search.includes('sub=cancel')) setTimeout(()=>say('Back — donations always welcome.', 1), 300);
 </script>
 </body>
 </html>

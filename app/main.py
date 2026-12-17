@@ -137,30 +137,30 @@ def _crc16(data: bytes) -> int:
 # reg: (key, scale, unit, zh label)  — mapping per docs/BATTERY-PARAMETERS.md
 REG_MAP = {
     0:   ("mode", 1, "", None),
-    4:   ("pack_v", 0.1, "V", "電池電壓"),
-    5:   ("soc", 1, "%", "剩餘電量"),
-    7:   ("pv_w", 1, "W", "太陽能功率"),
-    10:  ("chg_dc_w", 1, "W", "DC 充電功率"),
-    11:  ("dis_dc_w", 1, "W", "DC 放電功率"),
-    12:  ("ac_v", 0.1, "V", "交流電壓"),
-    15:  ("hz", 0.01, "Hz", "市電頻率"),
-    16:  ("dis_ac_w", 1, "W", "AC 放電功率"),
-    17:  ("chg_ac_w", 1, "W", "AC 充電功率"),
-    24:  ("backup_w", 1, "W", "備援電路功率"),
-    26:  ("export_w", 1, "W", "市電輸出"),
-    27:  ("import_w", 1, "W", "市電輸入"),
-    28:  ("pv_kwh", 0.01, "kWh", "今日太陽能"),
-    31:  ("dis_kwh", 0.01, "kWh", "今日放電"),
-    32:  ("chg_kwh", 0.01, "kWh", "今日充電"),
-    36:  ("export_kwh", 0.01, "kWh", "今日輸出"),
-    37:  ("import_kwh", 0.01, "kWh", "今日輸入"),
+    4:   ("pack_v", 0.1, "V", "Battery Voltage"),
+    5:   ("soc", 1, "%", "State of Charge"),
+    7:   ("pv_w", 1, "W", "Solar Power"),
+    10:  ("chg_dc_w", 1, "W", "DC Charge Power"),
+    11:  ("dis_dc_w", 1, "W", "DC Discharge Power"),
+    12:  ("ac_v", 0.1, "V", "AC Voltage"),
+    15:  ("hz", 0.01, "Hz", "Grid Frequency"),
+    16:  ("dis_ac_w", 1, "W", "AC Discharge Power"),
+    17:  ("chg_ac_w", 1, "W", "AC Charge Power"),
+    24:  ("backup_w", 1, "W", "Backup Circuit Power"),
+    26:  ("export_w", 1, "W", "Grid Export"),
+    27:  ("import_w", 1, "W", "Grid Import"),
+    28:  ("pv_kwh", 0.01, "kWh", "Solar Today"),
+    31:  ("dis_kwh", 0.01, "kWh", "Discharge Today"),
+    32:  ("chg_kwh", 0.01, "kWh", "Charge Today"),
+    36:  ("export_kwh", 0.01, "kWh", "Grid Export Today"),
+    37:  ("import_kwh", 0.01, "kWh", "Grid Import Today"),
     # reg 88 reads 100 always and mirrors reg 89 (chg setpoint) — NOT battery health
     # (official system does not compute SoH at all)
-    89:  ("chg_set", 1, "%", "充電功率設定"),
-    141: ("batt_t", 1, "°C", "電池溫度"),
-    142: ("inv_t", 1, "°C", "逆變器溫度"),
+    89:  ("chg_set", 1, "%", "Charge Power Setpoint"),
+    141: ("batt_t", 1, "°C", "Battery Temp"),
+    142: ("inv_t", 1, "°C", "Inverter Temp"),
 }
-MODE_LABEL = {0: "自動", 16: "半自動", 32: "手動"}
+MODE_LABEL = {0: "Auto", 16: "Semi-Auto", 32: "Manual"}
 
 
 def decode_frames(payload: str) -> dict:
@@ -223,22 +223,22 @@ def state(request: Request, sn: str = ""):
         if key in SIGNED and v > 32767:
             v -= 65536
         if key == "mode":
-            show = MODE_LABEL.get(v, f"模式 {v}")
+            show = MODE_LABEL.get(v, f"mode {v}")
         else:
             sv = v * scale
             show = f"{sv:.0f}" if scale >= 1 else f"{sv:.2f}"
             if unit:
                 show += " " + unit
         fields.append({"key": key, "label": label or key, "value": show})
-    HOLD_MAP = {67: ("max_soc", "充電上限", "%"), 105: ("reserve_on", "並網保留下限", "%"),
-                121: ("reserve_off", "離網保留", "%"), 123: ("excess", "餘電輸出", "%")}
-    MODE_TXT = {1: "自動", 2: "半自動", 3: "手動時段"}
+    HOLD_MAP = {67: ("max_soc", "Max Charge", "%"), 105: ("reserve_on", "Grid Reserve Low", "%"),
+                121: ("reserve_off", "Off-grid Reserve", "%"), 123: ("excess", "Excess Export", "%")}
+    MODE_TXT = {1: "Auto", 2: "Semi-Auto", 3: "Manual TOU"}
     holding = []
     for reg, (key, label, unit) in HOLD_MAP.items():
         if reg in hold:
             holding.append({"key": key, "label": label, "value": hold[reg], "unit": unit})
     if 231 in hold:
-        holding.append({"key": "mode", "label": "運行模式", "value": hold[231],
+        holding.append({"key": "mode", "label": "Operating Mode", "value": hold[231],
                         "text": MODE_TXT.get(hold[231], str(hold[231]))})
     return {"sn": sn, "ts": newest_ts, "regs_seen": len(merged), "fields": fields,
             "holding": holding, "hold_ts": hold_ts}
@@ -466,12 +466,12 @@ def send_verify_email(email: str, code: str) -> None:
     link = f"{SITE}/verify?code={code}"
     html = f"""<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:0 auto;padding:32px 20px;color:#E8EEF4;background:#0B0F14;border-radius:14px">
       <div style="font-size:20px;font-weight:800;margin-bottom:14px">Re<span style="color:#34d399">Spark</span></div>
-      <p style="font-size:15px;line-height:1.7">還差一步——按下面的鈕，或輸入驗證碼 <b style="color:#34d399;font-size:18px;letter-spacing:3px">{code}</b>：</p>
-      <p style="margin:22px 0"><a href="{link}" style="background:linear-gradient(90deg,#34d399,#a3e635);color:#0B0F14;font-weight:700;text-decoration:none;padding:12px 26px;border-radius:10px;display:inline-block">驗證我的信箱</a></p>
-      <p style="font-size:13px;color:#66788A">沒請求 ReSpark？忽略此信即可。</p>
+      <p style="font-size:15px;line-height:1.7">One step left — press the button below, or enter the code <b style="color:#34d399;font-size:18px;letter-spacing:3px">{code}</b>：</p>
+      <p style="margin:22px 0"><a href="{link}" style="background:linear-gradient(90deg,#34d399,#a3e635);color:#0B0F14;font-weight:700;text-decoration:none;padding:12px 26px;border-radius:10px;display:inline-block">Verify my email</a></p>
+      <p style="font-size:13px;color:#66788A">Didn't request ReSpark? Just ignore this email.</p>
     </div>"""
     data = urllib.parse.urlencode({"from": MAIL_FROM, "to": email,
-                                   "subject": f"你的 ReSpark 驗證碼：{code}", "html": html}).encode()
+                                   "subject": f"Your ReSpark verification code: {code}", "html": html}).encode()
     req = urllib.request.Request("https://api.resend.com/emails", data=data, method="POST",
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/x-www-form-urlencoded",
                  "User-Agent": "ReSparkApp/1.0 (respark.cloud)"})
@@ -510,7 +510,7 @@ def verify(body: VCode, request: Request):
     with db() as c:
         row = c.execute("SELECT vcode FROM users WHERE id=?", (u["id"],)).fetchone()
         if not row or row["vcode"].lower() != code:
-            raise HTTPException(400, "驗證碼不對——請用信裡最新那組")
+            raise HTTPException(400, "Wrong code — use the latest one from your email.")
         c.execute("UPDATE users SET verified=1, vcode=NULL WHERE id=?", (u["id"],))
     return {"ok": True}
 
@@ -529,10 +529,10 @@ def verify_link(code: str, request: Request):
             row = c.execute("SELECT vcode FROM users WHERE id=?", (u["id"],)).fetchone()
             if row and row["vcode"] and row["vcode"].lower() == code.strip().lower():
                 c.execute("UPDATE users SET verified=1, vcode=NULL WHERE id=?", (u["id"],))
-                return HTMLResponse("<body style='background:#0B0F14;color:#E8EEF4;font-family:sans-serif;text-align:center;padding-top:80px'><h2>✓ 信箱已驗證</h2><p>請關閉此分頁回到 ReSpark 主畫面</p></body>")
-            raise HTTPException(400, "code 不符或已用過；回主畫面可重發")
+                return HTMLResponse("<body style='background:#0B0F14;color:#E8EEF4;font-family:sans-serif;text-align:center;padding-top:80px'><h2>✓ Email verified</h2><p>Close this tab and return to the ReSpark app.</p></body>")
+            raise HTTPException(400, "code is invalid or already used; you can resend from the app.")
         # anonymous: show a minimal page that stores nothing and bounces to app
-        return HTMLResponse(f"<body style='background:#0B0F14;color:#E8EEF4;font-family:sans-serif;text-align:center;padding-top:80px'><h2>請先登入</h2><p>登入後系統會自動幫你完成驗證（代碼 {code}）</p><p><a style='color:#34d399' href='/'>回到 ReSpark</a></p></body>")
+        return HTMLResponse(f"<body style='background:#0B0F14;color:#E8EEF4;font-family:sans-serif;text-align:center;padding-top:80px'><h2>Please sign in first</h2><p>Signing in completes verification automatically (code {code}）</p><p><a style='color:#34d399' href='/'>Back to ReSpark</a></p></body>")
 
 
 class Cred(BaseModel):
@@ -613,7 +613,7 @@ def claim(body: Sn, request: Request):
 def migrate(body: Sn, request: Request):
     u = require_user(request)
     if not u["verified"]:
-        raise HTTPException(403, "請先驗證信箱")
+        raise HTTPException(403, "Please verify your email first")
     with db() as c:
         d = c.execute("SELECT * FROM devices WHERE sn=?", (body.sn.strip(),)).fetchone()
         if not d or d["user_id"] != u["id"]:
@@ -877,8 +877,8 @@ def donate(body: Donate, request: Request):
         client_reference_id=str(u["id"]), customer=cust,
         **{"line_items[0][price_data][currency]": "aud",
            "line_items[0][price_data][unit_amount]": str(amt * 100),
-           "line_items[0][price_data][product_data][name]": "ReSpark 支持捐款 Donation",
-           "line_items[0][price_data][product_data][description]": "感謝你讓這個小專案繼續供電 ♡",
+           "line_items[0][price_data][product_data][name]": "ReSpark Donation Support",
+           "line_items[0][price_data][product_data][description]": "Thanks for keeping this little project powered ♡",
            "line_items[0][quantity]": "1",
            "success_url": SITE + "/?sub=ok", "cancel_url": SITE + "/?sub=cancel"})
     with db() as c:
@@ -891,7 +891,7 @@ def donate(body: Donate, request: Request):
 def portal(request: Request):
     u = require_user(request)
     if not u["stripe_customer_id"]:
-        raise HTTPException(400, "你還沒有訂閱，無法開啟管理頁")
+        raise HTTPException(400, "You have no subscription, admin page unavailable")
     s = stripe_api("/v1/billing_portal/sessions",
                    customer=u["stripe_customer_id"], return_url=SITE + "/")
     return {"url": s["url"]}
