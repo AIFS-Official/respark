@@ -164,12 +164,23 @@ table.tele td.v{color:#8fd8b8}
 .gearwrap{position:relative;display:flex;align-items:center;height:38px;align-self:center}
 .gear{background:#1B2634;border:1px solid var(--line);border-radius:10px;color:var(--ink);width:38px;height:38px;margin:0;padding:0;font-size:19px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s}
 .gear:hover,.gear[aria-expanded="true"]{background:#243347;border-color:var(--g1);color:var(--g1)}
-.gmenu{position:absolute;right:0;top:46px;background:#161F2B;border:1px solid var(--line);border-radius:12px;padding:6px;display:none;min-width:168px;box-shadow:0 12px 32px rgba(0,0,0,.65);z-index:60}
-.gmenu.open{display:block}
-.gmenu a{display:block;padding:11px 13px;border-radius:8px;color:var(--ink2);text-decoration:none;font-size:14.5px;font-weight:600;white-space:nowrap}
+.gmenu{position:absolute;right:0;top:46px;background:#131C27;border:1px solid #24334A;border-radius:14px;padding:8px;display:none;width:236px;box-shadow:0 18px 44px rgba(0,0,0,.7),0 0 0 1px rgba(52,211,153,.04);z-index:60;transform-origin:top right}
+.gmenu.open{display:block;animation:gpop .14s cubic-bezier(.16,1,.3,1)}
+@keyframes gpop{from{opacity:0;transform:scale(.94) translateY(-6px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.gacc{display:flex;align-items:center;gap:10px;padding:9px 10px 11px;margin-bottom:2px}
+.gav{width:34px;height:34px;border-radius:50%;flex:none;background:linear-gradient(135deg,#37D892,#1FA96C);color:#04120B;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;text-transform:uppercase}
+.glabel{font-size:9.5px;font-weight:700;letter-spacing:1.8px;color:#55677A;margin-bottom:1px}
+.gmail{font-size:12.5px;color:var(--ink2);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gsec{font-size:9.5px;font-weight:700;letter-spacing:1.8px;color:#4A5B6E;padding:9px 12px 4px}
+.gmenu a{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:9px;color:var(--ink2);text-decoration:none;font-size:14px;font-weight:600;white-space:nowrap;transition:background .12s,color .12s}
+.gmenu a .gi{width:17px;height:17px;flex:none;color:#607388;transition:color .12s}
 .gmenu a:hover{background:#1B2634;color:var(--ink)}
-.gmenu a.on{background:rgba(52,211,153,.16);color:var(--g1);box-shadow:inset 3px 0 0 var(--g1)}
-.gsep{height:1px;background:#2B3B4E;margin:5px 4px}
+.gmenu a:hover .gi{color:var(--g1)}
+.gmenu a.on{background:rgba(52,211,153,.12);color:var(--g1)}
+.gmenu a.on .gi{color:var(--g1)}
+.gmenu a.danger:hover{background:rgba(239,68,68,.12);color:#F87171}
+.gmenu a.danger:hover .gi{color:#F87171}
+.gsep{height:1px;background:#233247;margin:6px 8px}
 .gwho{padding:7px 13px 5px;font-size:12.5px;color:var(--ink2);max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gwho:empty{display:none}
 .view{display:none}
@@ -201,15 +212,18 @@ footer a{color:var(--ink3)}
   <div class="gearwrap hidden" id="gearwrap">
     <button class="gear" aria-label="Menu" aria-expanded="false" onclick="event.stopPropagation();var g=document.getElementById('gmenu');var o=g.classList.toggle('open');this.setAttribute('aria-expanded',o)">&#9881;</button>
     <div class="gmenu" id="gmenu">
-      <a href="#" id="m-dash" onclick="return go('dash')">Dashboard</a>
-      <a href="#" id="m-details" onclick="return go('details')">Details</a>
-      <a href="#" id="m-plan" onclick="return go('plan')">Schedule</a>
-      <a href="#" id="m-set" onclick="return go('set')">Setting</a>
-      <a href="#" id="m-don" onclick="return go('don')">Donation</a>
-      <a href="#" id="m-profile" onclick="return go('profile')">Profile</a>
+      <div class="gacc"><div class="gav" id="gav">R</div><div><div class="glabel">ACCOUNT</div><div class="gmail" id="me"></div></div></div>
       <div class="gsep"></div>
-      <div class="gwho" id="me"></div>
-      <a href="#" id="logout" onclick="logout();return false">Log out</a>
+      <div class="gsec">MONITOR</div>
+      <a href="#" id="m-dash" onclick="return go('dash')"><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13a8 8 0 0 1 16 0"/><path d="M12 13l3.5-3.5"/><path d="M4 13v3h16v-3"/></svg>Dashboard</a>
+      <a href="#" id="m-details" onclick="return go('details')"><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Details</a>
+      <a href="#" id="m-plan" onclick="return go('plan')"><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Schedule</a>
+      <div class="gsec">CONFIGURE</div>
+      <a href="#" id="m-set" onclick="return go('set')"><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2.2"/><circle cx="9" cy="16" r="2.2"/></svg>Setting</a>
+      <a href="#" id="m-profile" onclick="return go('profile')"><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19c1.2-3 3.6-4.5 7-4.5s5.8 1.5 7 4.5"/></svg>Profile</a>
+      <div class="gsep"></div>
+      <a href="#" id="m-don" onclick="return go('don')"><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-9.3C5 8 7 6.5 9 6.5c1.3 0 2.4.7 3 1.7.6-1 1.7-1.7 3-1.7 2 0 4 1.5 4 4.2 0 4.9-7 9.3-7 9.3z"/></svg>Donation</a>
+      <a href="#" id="logout" class="danger" onclick="logout();return false"><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-2"/><path d="M10 12h10M17 9l3 3-3 3"/></svg>Log out</a>
     </div>
   </div>
 </header>
@@ -427,7 +441,7 @@ async function afterLogin(){
   try{
     const me = await api('/api/me', null, 'GET');
     $('auth').classList.add('hidden'); $('me').classList.remove('hidden'); $('logout').classList.remove('hidden');
-    $('me').textContent = me.email;
+    $('me').textContent = me.email; if($('gav')) $('gav').textContent = (me.email[0]||'R').toUpperCase();
     if(!me.verified){
       $('vbox').classList.remove('hidden'); $('vmail').textContent = me.email;
       buildPin(); boxFocus();
