@@ -92,6 +92,18 @@ button.sec:hover{background:rgba(255,255,255,.04)}
 @media (max-width:400px){.batt-flex{gap:12px}}
 details.more{margin-top:10px}
 details.more summary{font-size:12.5px;color:var(--ink3);cursor:pointer;padding:6px 0}
+.planCat.on{border-color:var(--g1);color:var(--g1)}
+table.plan{width:100%;border-collapse:collapse;font-size:12.5px}
+table.plan th{font-size:11px;color:var(--ink3);font-weight:600;padding:4px;text-align:left}
+table.plan td{padding:5px 4px;border-bottom:1px solid #16202c}
+table.plan select,table.plan input{background:#101720;color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:5px 6px;font-size:12.5px;width:72px}
+table.plan input.pw{width:52px}
+.switch{position:relative;display:inline-block;width:46px;height:26px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.sl{position:absolute;inset:0;background:#1B2634;border:1px solid var(--line);border-radius:99px;transition:.2s;cursor:pointer}
+.sl::before{content:'';position:absolute;width:18px;height:18px;border-radius:50%;left:3px;top:3px;background:#8496A9;transition:.2s}
+.switch input:checked+.sl{background:rgba(52,211,153,.25);border-color:var(--g1)}
+.switch input:checked+.sl::before{transform:translateX(20px);background:var(--g1)}
 table.tele{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
 table.tele th{font-size:11px;color:var(--ink3);text-align:left;font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line)}
 table.tele td{padding:7px 6px;border-bottom:1px solid #16202c;font-family:ui-monospace,Menlo,monospace;font-size:12px}
@@ -143,6 +155,7 @@ footer a{color:var(--ink3)}
       <a href="#" id="m-dash" onclick="return go('dash')">Dashboard</a>
       <a href="#" id="m-set" onclick="return go('set')">設定</a>
       <a href="#" id="m-don" onclick="return go('don')">捐款</a>
+      <a href="#" id="m-plan" onclick="return go('plan')">時段表</a>
       <div class="gsep"></div>
       <div class="gwho" id="me"></div>
       <a href="#" id="logout" onclick="logout();return false">登出</a>
@@ -234,6 +247,25 @@ footer a{color:var(--ink3)}
 <div class="view" id="v-set"></div>
 <div class="card hidden" id="ctrlbox"><h3>電池設定</h3><div id="ctrlBody"></div><p class="muted" id="ctrlMsg">設定會直接寫入電池（1-2 秒內生效並自動回讀驗證）。</p></div>
 <div class="view" id="v-don"></div>
+<div class="view" id="v-plan"></div>
+<div class="card hidden" id="planbox">
+  <h2>時段表</h2>
+  <div class="row" style="justify-content:space-between;align-items:center;margin:12px 0 2px">
+    <div><b>啟用時段表</b><p class="sub" style="margin:2px 0 0">固定電費方案請關閉（關閉＝自動模式，不按時段充放）。</p></div>
+    <label class="switch"><input type="checkbox" id="planOn" onchange="planToggle(this)"><span class="sl"></span></label>
+  </div>
+  <div id="planEdit" style="display:none">
+    <div class="row" style="gap:8px;margin:14px 0 6px;flex-wrap:wrap">
+      <button class="sec planCat on" data-cat="discharge" style="margin-top:0" onclick="planCat(this)">放電時段</button>
+      <button class="sec planCat" data-cat="grid_charge" style="margin-top:0" onclick="planCat(this)">市電充電</button>
+      <button class="sec planCat" data-cat="pv_charge" style="margin-top:0" onclick="planCat(this)">太陽能充電</button>
+    </div>
+    <p class="sub" style="margin:0 0 8px">每天最多兩個時段；留空＝該時段不啟用。</p>
+    <div id="planRows" style="overflow-x:auto"></div>
+    <button class="primary" style="margin-top:14px" onclick="planSave()">儲存時段表</button>
+    <p class="muted" id="planMsg" style="margin:10px 0 0">儲存會直接寫入電池並自動回讀驗證。</p>
+  </div>
+</div>
 <footer>
   <a href="/legal/terms">條款</a> · <a href="/legal/privacy">隱私</a> · <a href="/legal/donations">捐款說明</a> · support@respark.cc
 </footer>
@@ -331,6 +363,7 @@ function mountViews(){
   $('v-dash').append($('telebox'));
   $('v-set').append($('auth'), $('vbox'), $('claimbox'), $('devbox'), $('ctrlbox'));
   $('v-don').append($('subbox'));
+  $('v-plan').append($('planbox'));
   showView('set');
 }
 function showView(n){
@@ -342,7 +375,90 @@ function showView(n){
   }
   $('gmenu').classList.remove('open');
 }
-function go(n){ showView(n); return false; }
+function go(n){ showView(n); if(n==='plan' && lastSn) planLoad(); return false; }
+
+const PLAN_DAYS = [['mon','週一'],['tue','週二'],['wed','週三'],['thu','週四'],['fri','週五'],['sat','週六'],['sun','週日']];
+let _planSched = {}, _planCat = 'discharge', _planOn = false;
+function planTimeOpts(sel){
+  let h = `<option value="">—</option>`;
+  for(let hh=0; hh<24; hh++) for(const mm of ['00','30'])
+    h += `<option ${sel===String(hh).padStart(2,'0')+':'+mm?'selected':''}>${String(hh).padStart(2,'0')}:${mm}</option>`;
+  return h;
+}
+function renderPlanRows(){
+  let h = `<table class="plan"><tr><th>日</th><th>時段1 起</th><th>迄</th><th>功率%</th><th>時段2 起</th><th>迄</th><th>功率%</th></tr>`;
+  for(const [d,label] of PLAN_DAYS){
+    const wins = ((_planSched[d]||{})[_planCat]||[]);
+    h += `<tr><td>${label}</td>`;
+    for(let w=0; w<2; w++){
+      const win = wins[w]||{};
+      const [sh='07:00', sm='00'] = (win.start||'').split(':');
+      const st = win.start || '';
+      const et = win.end || '';
+      h += `<td><select data-d="${d}" data-w="${w}" data-f="start">${planTimeOpts(st)}</select></td>`
+        +  `<td><select data-d="${d}" data-w="${w}" data-f="end">${planTimeOpts(et)}</select></td>`
+        +  `<td><input class="pw" type="number" min="0" max="100" value="${win.power??100}" data-d="${d}" data-w="${w}" data-f="power"></td>`;
+    }
+    h += `</tr>`;
+  }
+  $('planRows').innerHTML = h + '</table>';
+}
+async function planLoad(){
+  $('planbox').classList.remove('hidden');
+  $('planMsg').textContent = '讀取電池時段表…';
+  try{
+    const d = await api('/api/state?sn='+lastSn, null, 'GET');
+    const mode = (d.holding||[]).find(x=>x.key==='mode');
+    _planOn = mode && mode.value===3;
+    $('planOn').checked = _planOn;
+    $('planEdit').style.display = _planOn ? '' : 'none';
+    const s = await api('/api/schedule?sn='+lastSn, null, 'GET');
+    _planSched = s.schedule || {};
+    $('planMsg').textContent = '時段表已從電池讀取。';
+  }catch(e){ $('planMsg').textContent = '讀取失敗：' + (e.message||e); _planSched = {}; }
+  renderPlanRows();
+}
+async function planToggle(cb){
+  $('planMsg').textContent = '寫入模式…';
+  try{
+    const r = await api('/api/control', {sn:lastSn, key:'mode', value: cb.checked?'manual':'auto'});
+    if(!r.ok) throw new Error('回讀不符：'+r.actual);
+    _planOn = cb.checked;
+    $('planEdit').style.display = _planOn ? '' : 'none';
+    $('planMsg').textContent = _planOn ? '時段模式已啟用（寫入並回讀驗證 ✓）' : '已關閉時段表，電池回到自動模式 ✓';
+  }catch(e){ cb.checked = !_planOn; $('planMsg').textContent = '模式切換失敗：' + (e.message||e); }
+}
+function planCat(btn){
+  document.querySelectorAll('.planCat').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on'); _planCat = btn.dataset.cat; renderPlanRows();
+}
+async function planSave(){
+  const cur = {};
+  document.querySelectorAll('#planRows select, #planRows input').forEach(el=>{
+    const {d,w,f} = el.dataset;
+    const arr = cur[d] = cur[d] || [{},{}];
+    const slot = arr[w] = arr[w] || {};
+    slot[f] = f==='power' ? Math.max(0,Math.min(100,parseInt(el.value)||0)) : el.value;
+  });
+  const winsByDay = {};
+  for(const d in cur){
+    const wins = cur[d].filter(w=>w && w.start && w.end && w.start!==w.end);
+    if(wins.length) winsByDay[d] = wins;
+  }
+  const sched = JSON.parse(JSON.stringify(_planSched||{}));
+  for(const d of PLAN_DAYS.map(x=>x[0])){
+    sched[d] = sched[d] || {};
+    if(winsByDay[d]) sched[d][_planCat] = winsByDay[d];
+    if(!Object.keys(sched[d]).length) delete sched[d];
+  }
+  $('planMsg').textContent = '寫入電池…';
+  try{
+    const r = await api('/api/schedule', {sn:lastSn, schedule:sched});
+    if(!r.ok) throw new Error('回讀不符，請重試（寄存器 '+r.mismatch.join(',')+'）');
+    _planSched = sched; renderPlanRows();
+    $('planMsg').textContent = '時段表已寫入電池並回讀驗證 ✓';
+  }catch(e){ $('planMsg').textContent = '儲存失敗：' + (e.message||e); }
+}
 document.addEventListener('click', function(){ const g=$('gmenu'); if(g){ g.classList.remove('open'); const b=document.querySelector('.gear'); if(b) b.setAttribute('aria-expanded','false'); } });
 let teleTimer = null, lastSn = null;
 const GROUPS = [

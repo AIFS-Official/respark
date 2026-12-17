@@ -270,6 +270,146 @@ def _frame06_payload(reg, val, seq=1):
     return bytes([0x30 + seq % 10, 0x02]) + body + struct.pack("<H", _crc16(body))
 
 
+def _frame16_payload(reg, values, seq=1):
+    payload = b"".join(struct.pack("<H", v & 0xFFFF) for v in values)
+    body = b"\x01\x10" + bytes(10) + struct.pack("<HH", reg, len(values)) + bytes([len(payload)]) + payload
+    return bytes([0x30 + seq % 10, 0x02]) + body + struct.pack("<H", _crc16(body))
+
+
+SCHED_DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+SCHED_CATS = {"grid_charge": 0, "pv_charge": 28, "discharge": 56}
+SCHED_CAT_ORDER = ["grid_charge", "pv_charge", "discharge"]
+
+
+def _sched_enc(hour, minute):
+    return (minute << 8) | hour
+
+
+def _sched_dec(v):
+    return f"{v & 0xFF:02d}:{v >> 8:02d}"
+
+
+def _schedule_block_to_json(block):
+    times, powers = block[:84], block[84:]
+    sched = {}
+    for ci, cat in enumerate(SCHED_CAT_ORDER):
+        tb = SCHED_CATS[cat]
+        for di, day in enumerate(SCHED_DAYS):
+            wins = []
+            for wi in range(2):
+                s = times[tb + di * 4 + wi * 2]
+                e = times[tb + di * 4 + wi * 2 + 1]
+                if s != e:
+                    pw = powers[ci * 7 + di]
+                    p = (pw & 0xFF) if wi == 0 else (pw >> 8)
+                    wins.append({"start": _sched_dec(s), "end": _sched_dec(e), "power": p})
+            if wins:
+                sched.setdefault(day, {})[cat] = wins
+    return sched
+
+
+def _schedule_json_to_block(sched):
+    times = [0] * 84
+    pwins = {}
+    for day, cats in sched.items():
+        if day not in SCHED_DAYS:
+            raise HTTPException(400, f"unknown day {day}")
+        for cat, wins in (cats or {}).items():
+            if cat not in SCHED_CATS:
+                raise HTTPException(400, f"unknown category {cat}")
+            for i, w in enumerate((wins or [])[:2]):
+                try:
+                    sh, sm = (int(x) for x in str(w["start"]).split(":")[:2])
+                    eh, em = (int(x) for x in str(w["end"]).split(":")[:2])
+                    p = int(float(w["power"]))
+                except (KeyError, ValueError, TypeError):
+                    raise HTTPException(400, f"{day}.{cat}[{i}]: bad window {w}")
+                if not (0 <= sh <= 23 and 0 <= sm <= 59 and 0 <= eh <= 23 and 0 <= em <= 59 and 0 <= p <= 100):
+                    raise HTTPException(400, f"{day}.{cat}[{i}]: out of range")
+                base = SCHED_CATS[cat] + SCHED_DAYS.index(day) * 4 + i * 2
+                times[base] = _sched_enc(sh, sm)
+                times[base + 1] = _sched_enc(eh, em)
+                slot = (SCHED_CAT_ORDER.index(cat) * 7 + SCHED_DAYS.index(day))
+                cur = pwins.setdefault(slot, [100, 100])
+                cur[i] = p
+    powers = []
+    for slot in range(21):
+        w1, w2 = pwins.get(slot, [100, 100])
+        powers.append((w2 << 8) | w1)
+    return times + powers
+
+
+def _hold_from_telemetry(sn):
+    f = Path(__file__).parent / "telemetry.json"
+    try:
+        raw = json.loads(f.read_text())
+    except Exception:
+        return {}
+    hold = {}
+    for topic, val in raw.items():
+        parts = topic.split("/")
+        if len(parts) < 3 or parts[1] != sn or not isinstance(val, dict):
+            continue
+        p = str(val.get("payload", "")).strip().lower()
+        if "0103" not in p[:10]:
+            continue
+        regs = decode_frames(p)
+        if regs:
+            hold.update(regs)
+    return hold
+
+
+@app.get("/api/schedule")
+def schedule_get(request: Request, sn: str = ""):
+    u = require_user(request)
+    with db() as c:
+        mine = {r["sn"] for r in c.execute("SELECT sn FROM devices WHERE user_id=?", (u["id"],))}
+    if sn not in mine:
+        raise HTTPException(403, "not your device")
+    hold = _hold_from_telemetry(sn)
+    if not hold or not all(r in hold for r in range(126, 145)):
+        raise HTTPException(503, "schedule registers not yet read from battery")
+    block = [hold.get(r, 0) for r in range(126, 231)]
+    return {"sn": sn, "schedule": _schedule_block_to_json(block)}
+
+
+@app.post("/api/schedule")
+async def schedule_set(request: Request):
+    u = require_user(request)
+    body = await request.json()
+    sn = str(body.get("sn", ""))
+    with db() as c:
+        mine = {r["sn"] for r in c.execute("SELECT sn FROM devices WHERE user_id=?", (u["id"],))}
+    if sn not in mine:
+        raise HTTPException(403, "not your device")
+    sched = body.get("schedule") or {}
+    block = _schedule_json_to_block(sched)
+    B = _broker_creds()
+    if not B:
+        raise HTTPException(503, "broker not configured")
+    import tempfile
+    with tempfile.NamedTemporaryFile(delete=False) as tf:
+        tf.write(_frame16_payload(126, block))
+        fname = tf.name
+    subprocess.run(["mosquitto_pub", "-h", B["host"], "-p", B["port"],
+                    "-u", B["user"], "-P", B["pass"],
+                    "-t", f"Enertek/{sn}/DataTransmission/Input", "-f", fname],
+                   check=True, timeout=15)
+    # read back the whole block and compare
+    time.sleep(2)
+    rb = subprocess.run(
+        [str(Path(__file__).parent / "venv/bin/python"),
+         str(Path(__file__).parent / "mqtt_readback.py"), sn, "126", "105"],
+        capture_output=True, text=True, timeout=30)
+    try:
+        actual = [int(x) for x in rb.stdout.strip().split(",")]
+    except ValueError:
+        actual = []
+    ok = actual == block
+    return {"ok": ok, "written": len(block), "readback": len(actual),
+            "mismatch": [] if ok else [i + 126 for i, (a, b) in enumerate(zip(actual, block)) if a != b][:8]}
+
+
 @app.post("/api/control")
 async def control(request: Request):
     u = require_user(request)

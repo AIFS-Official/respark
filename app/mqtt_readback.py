@@ -14,6 +14,7 @@ for line in open("/home/respark/app/broker.ini"):
         C[k.strip()] = v.strip()
 
 sn, reg = sys.argv[1], int(sys.argv[2])
+count = int(sys.argv[3]) if len(sys.argv) > 3 else 1
 got = {}
 
 
@@ -32,11 +33,11 @@ def on_msg(c, u, m):
         b = p[2:]
         nb = b[14]
         if len(b) == 15 + nb + 2 and crc16(b[:-2]) == int.from_bytes(b[-2:], "little"):
-            if int.from_bytes(b[12:14], "little") == reg:
-                got["v"] = struct.unpack("<H", b[15:17])[0]
+            if int.from_bytes(b[12:14], "little") == reg and nb == count * 2:
+                got["v"] = ",".join(str(struct.unpack("<H", b[15 + i * 2:17 + i * 2])[0]) for i in range(count))
 
 
-body = b"\x01\x03" + bytes(10) + struct.pack("<HH", reg, 1)
+body = b"\x01\x03" + bytes(10) + struct.pack("<HH", reg, count)
 req = bytes([0x31, 0x02]) + body + struct.pack("<H", crc16(body))
 
 c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
