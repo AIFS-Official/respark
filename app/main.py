@@ -501,36 +501,58 @@ RESEND_KEY = ""          # resolved lazily via _env (defined further below)
 MAIL_FROM = "ReSpark <onboarding@respark.cc>"
 
 
-def send_verify_email(email: str, code: str) -> None:
+def _brand_email(intro_html: str, code: str, cta: str | None = None, cta_link: str = "", note: str = "") -> str:
+    """Shared brand-styled email body (same identity as the app header)."""
+    code_block = (f"<p style=\"margin:20px 0\"><span style=\"background:#101720;border:1px solid #1E2A38;border-radius:10px;"
+                  f"display:inline-block;padding:12px 22px;font-size:22px;font-weight:800;letter-spacing:6px;color:#6EE7B7\">{code}</span></p>") if code else ""
+    btn = (f"<p style=\"margin:20px 0\"><a href=\"{cta_link}\" style=\"background:#2BB673;color:#04120B;font-weight:700;"
+           f"text-decoration:none;padding:12px 26px;border-radius:10px;display:inline-block\">{cta}</a></p>") if cta else ""
+    note_html = f"<p style=\"font-size:13px;color:#66788A;margin:16px 0 0\">{note}</p>" if note else ""
+    return f"""<div style="background:#070B10;padding:28px 12px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+  <div style="max-width:480px;margin:0 auto;background:#0B0F14;border:1px solid #1B2634;border-radius:14px;padding:26px 24px;color:#E8EEF4">
+    <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse">
+      <tr>
+        <td style="padding-right:12px"><img src="https://respark.cloud/icon-192.png?v=4" width="40" height="40" alt="ReSpark" style="border-radius:9px;display:block"></td>
+        <td style="vertical-align:middle">
+          <div style="font-size:18px;font-weight:700;color:#F4F8F6;letter-spacing:.2px;line-height:1.2">ReSpark</div>
+          <div style="font-size:8.5px;font-weight:600;letter-spacing:2.6px;color:#5C6B7A">BATTERY CLOUD</div>
+        </td>
+      </tr>
+    </table>
+    <div style="height:1px;background:#1B2634;margin:20px 0"></div>
+    <div style="font-size:15px;line-height:1.7">{intro_html}</div>
+    {code_block}{btn}{note_html}
+    <div style="height:1px;background:#1B2634;margin:24px 0 14px"></div>
+    <p style="font-size:11.5px;color:#55677A;margin:0;line-height:1.6">ReSpark — independent battery cloud for Homepower batteries.<br>respark.cloud · support@respark.cc · Not affiliated with Energizer.</p>
+  </div>
+</div>"""
+
+
+def _resend_mail(to: str, subject: str, html: str) -> None:
     key = _env("RESEND_API_KEY")
-    link = f"{SITE}/verify?code={code}"
-    html = f"""<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:0 auto;padding:32px 20px;color:#E8EEF4;background:#0B0F14;border-radius:14px">
-      <div style="font-size:20px;font-weight:800;margin-bottom:14px">Re<span style="color:#34d399">Spark</span></div>
-      <p style="font-size:15px;line-height:1.7">One step left — press the button below, or enter the code <b style="color:#34d399;font-size:18px;letter-spacing:3px">{code}</b>：</p>
-      <p style="margin:22px 0"><a href="{link}" style="background:linear-gradient(90deg,#34d399,#a3e635);color:#0B0F14;font-weight:700;text-decoration:none;padding:12px 26px;border-radius:10px;display:inline-block">Verify my email</a></p>
-      <p style="font-size:13px;color:#66788A">Didn't request ReSpark? Just ignore this email.</p>
-    </div>"""
-    data = urllib.parse.urlencode({"from": MAIL_FROM, "to": email,
-                                   "subject": f"Your ReSpark verification code: {code}", "html": html}).encode()
+    data = urllib.parse.urlencode({"from": MAIL_FROM, "to": to, "subject": subject, "html": html}).encode()
     req = urllib.request.Request("https://api.resend.com/emails", data=data, method="POST",
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/x-www-form-urlencoded",
                  "User-Agent": "ReSparkApp/1.0 (respark.cloud)"})
     urllib.request.urlopen(req, timeout=25).read()
+
+
+def send_verify_email(email: str, code: str, purpose: str = "confirm") -> None:
+    intro = ("Your verification code:" if purpose == "confirm" else
+             "To confirm your new email address, enter this code in ReSpark:")
+    html = _brand_email(
+        f"<p style=\"margin:0 0 6px\">{intro}</p>",
+        code=code, cta="Verify my email", cta_link=f"{SITE}/verify?code={code}",
+        note="Didn't request this? Just ignore this email.")
+    _resend_mail(email, f"Your ReSpark verification code: {code}", html)
 
 
 def send_reset_email(email: str, code: str) -> None:
-    key = _env("RESEND_API_KEY")
-    html = f"""<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:0 auto;padding:32px 20px;color:#E8EEF4;background:#0B0F14;border-radius:14px">
-      <div style="font-size:20px;font-weight:800;margin-bottom:14px">Re<span style="color:#34d399">Spark</span></div>
-      <p style="font-size:15px;line-height:1.7">Someone asked to reset your ReSpark password. Your reset code is <b style="color:#34d399;font-size:18px;letter-spacing:3px">{code}</b></p>
-      <p style="font-size:13px;color:#66788A">Didn't request this? Ignore this email — your password stays as it is.</p>
-    </div>"""
-    data = urllib.parse.urlencode({"from": MAIL_FROM, "to": email,
-                                   "subject": f"Your ReSpark password reset code: {code}", "html": html}).encode()
-    req = urllib.request.Request("https://api.resend.com/emails", data=data, method="POST",
-        headers={"Authorization": "Bearer " + key, "Content-Type": "application/x-www-form-urlencoded",
-                 "User-Agent": "ReSparkApp/1.0 (respark.cloud)"})
-    urllib.request.urlopen(req, timeout=25).read()
+    html = _brand_email(
+        "<p style=\"margin:0 0 6px\">Someone asked to reset your ReSpark password. Your reset code is:</p>",
+        code=code,
+        note="Didn't request this? Ignore this email — your password stays as it is.")
+    _resend_mail(email, f"Your ReSpark password reset code: {code}", html)
 
 
 def issue_code(c: sqlite3.Connection, uid: int, email: str) -> str:
@@ -737,7 +759,7 @@ def profile_email_send(body: EmailChangeSend, request: Request):
             raise HTTPException(409, "That email is already used by another account")
         code = f"{secrets.randbelow(10**6):06d}"
         c.execute("UPDATE users SET vcode=?, vemail=?, verified=0 WHERE id=?", (code, email, u["id"]))
-    send_verify_email(email, code)
+    send_verify_email(email, code, purpose="change")
     return {"ok": True}
 
 
