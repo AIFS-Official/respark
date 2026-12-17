@@ -276,7 +276,12 @@ footer a{color:var(--ink3)}
 
 <div class="view" id="v-dash"></div>
 <div class="view" id="v-set"></div>
-<div class="card hidden" id="ctrlbox"><h3>Battery Settings</h3><div id="ctrlBody"></div><p class="muted" id="ctrlMsg">Settings are written straight to the battery (applied in 1-2 s, verified by read-back).</p></div>
+<div class="card hidden" id="ctrlbox"><h3>Battery Settings</h3><div id="ctrlBody"></div>
+  <div class="row" style="margin-top:12px;align-items:center">
+    <button id="saveBtn" class="primary" style="width:auto;margin:0;flex:none" onclick="saveAll()" disabled>Save to battery</button>
+    <span class="muted" id="saveHint" style="font-size:12px;flex:1;margin-left:10px"></span>
+  </div>
+  <p class="muted" id="ctrlMsg">Changes stay on this page until you press Save — nothing is sent to the battery before that.</p></div>
 <div class="view" id="v-don"></div>
 <div class="view" id="v-plan"></div>
 <div class="view" id="v-details"></div>
@@ -576,7 +581,7 @@ const CTRL_DEFS = [
   {key:'reserve_off', label:'Off-grid Reserve %', min:0, max:100},
   {key:'excess', label:'Excess Export %', min:0, max:100},
 ];
-let _ctrlEdited = 0, _ctrlLast = '', _localHold = {};
+let _ctrlEdited = 0, _ctrlLast = '', _localHold = {}, _pending = {}, _ctrlCur = {};
 function sliderPct(def, v){ return Math.round((v - def.min) / (def.max - def.min) * 100); }
 function renderCtrl(d){
   if(!d.holding || !d.holding.length) return;
@@ -586,6 +591,8 @@ function renderCtrl(d){
     if(cur[k] === _localHold[k]) delete _localHold[k];   // battery confirmed
     else cur[k] = _localHold[k];                          // don't stomp an in-flight write
   }
+  _ctrlCur = Object.assign({}, cur);
+  for(const k in _pending) cur[k] = _pending[k];
   const sig = JSON.stringify(cur);
   if(sig===_ctrlLast && Date.now()-_ctrlEdited<20000) return;
   _ctrlLast = sig;
@@ -606,10 +613,46 @@ function renderCtrl(d){
       h += `<div class="ctrl"><div class="hd"><b>${def.label}</b><span class="badge"><span id="cv_${def.key}">${v}</span>%</span></div>
         <input class="rng" type="range" min="${def.min}" max="${def.max}" value="${v}" style="--p:${sliderPct(def,v)}%"
           oninput="_ctrlEdited=Date.now();this.style.setProperty('--p',Math.round((this.value-this.min)/(this.max-this.min)*100)+'%');$('cv_${def.key}').textContent=this.value"
-          onchange="_localHold['${def.key}']=+this.value;saveCtrl('${def.key}',this.value)"></div>`;
+          onchange="setPending('${def.key}',+this.value)"></div>`;
     }
   }
   $('ctrlBody').innerHTML = h;
+  updateSaveBar();
+}
+function setPending(k, v){
+  if(_ctrlCur[k] === v) delete _pending[k]; else _pending[k] = v;
+  _ctrlLast = ''; updateSaveBar();
+}
+function updateSaveBar(){
+  const keys = Object.keys(_pending);
+  const btn = $('saveBtn'), hint = $('saveHint');
+  if(!btn) return;
+  btn.disabled = keys.length === 0;
+  if(!keys.length){ hint.textContent = 'Nothing changed yet — move a slider, then Save'; return; }
+  hint.textContent = keys.map(k=>{
+    const def = CTRL_DEFS.find(d=>d.key===k);
+    return (def?def.label:k)+': '+_ctrlCur[k]+'% → '+_pending[k]+'%';
+  }).join(' · ');
+}
+async function saveAll(){
+  const keys = Object.keys(_pending);
+  if(!keys.length || !lastSn) return;
+  $('saveBtn').disabled = true; $('ctrlMsg').textContent = 'Saving '+keys.length+' change(s) to the battery…';
+  const fails = [];
+  for(const k of keys){
+    const v = _pending[k];
+    try{
+      const r = await api('/api/control', {sn:lastSn, key:k, value:v});
+      if(r.ok){ delete _pending[k]; delete _localHold[k]; }
+      else fails.push(k+' (expected '+r.expected+', read back '+(r.actual===null?'no response':r.actual)+')');
+    }catch(e){ fails.push(k+' ('+(e.message||e)+')'); }
+  }
+  _ctrlEdited = Date.now();
+  if(!fails.length) $('ctrlMsg').textContent = 'Saved ✓ '+keys.length+' setting(s) written and verified by read-back.';
+  else $('ctrlMsg').textContent = 'Some writes failed: '+fails.join('; ')+' — you can retry.';
+  _ctrlLast='';
+  try{ const d = await api('/api/state?sn='+lastSn, null, 'GET'); renderCtrl(d); }catch(e){}
+  updateSaveBar();
 }
 async function saveCtrl(key, value){
   if(!lastSn) return;
