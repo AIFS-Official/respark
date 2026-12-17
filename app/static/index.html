@@ -169,6 +169,7 @@ footer a{color:var(--ink3)}
     <button class="gear" aria-label="Menu" aria-expanded="false" onclick="event.stopPropagation();var g=document.getElementById('gmenu');var o=g.classList.toggle('open');this.setAttribute('aria-expanded',o)">&#9881;</button>
     <div class="gmenu" id="gmenu">
       <a href="#" id="m-dash" onclick="return go('dash')">Dashboard</a>
+      <a href="#" id="m-details" onclick="return go('details')">Details</a>
       <a href="#" id="m-plan" onclick="return go('plan')">Schedule</a>
       <a href="#" id="m-set" onclick="return go('set')">Setting</a>
       <a href="#" id="m-don" onclick="return go('don')">Donation</a>
@@ -248,11 +249,11 @@ footer a{color:var(--ink3)}
       <div class="srow"><span class="k">Today solar / sold</span><span class="v dim" id="k_day">--</span></div>
     </div>
   </div>
-  <details class="more"><summary>More data</summary>
-    <table class="tele"><tbody id="telebody"><tr><td class="small">Waiting for data — the battery reports automatically each cycle.</td></tr></tbody></table>
-  </details>
 </div>
 
+<div class="card hidden" id="detailsbox"><h2>Details</h2>
+  <table class="tele"><tbody id="telebody"><tr><td class="small">Waiting for data — the battery reports automatically each cycle.</td></tr></tbody></table>
+</div>
 <div class="card hidden" id="subbox">
   <h2>Support this project</h2>
   <p class="sub">The service runs free; servers and mail are paid out of pocket. If it helps you, a one-off support is appreciated.</p>
@@ -264,6 +265,7 @@ footer a{color:var(--ink3)}
 <div class="card hidden" id="ctrlbox"><h3>Battery Settings</h3><div id="ctrlBody"></div><p class="muted" id="ctrlMsg">Settings are written straight to the battery (applied in 1-2 s, verified by read-back).</p></div>
 <div class="view" id="v-don"></div>
 <div class="view" id="v-plan"></div>
+<div class="view" id="v-details"></div>
 <div class="card hidden" id="planbox">
   <h2>Schedule</h2>
   <div class="row" style="justify-content:space-between;align-items:center;margin:12px 0 2px">
@@ -381,11 +383,12 @@ function mountViews(){
   $('v-set').append($('auth'), $('vbox'), $('claimbox'), $('devbox'), $('ctrlbox'));
   $('v-don').append($('subbox'));
   $('v-plan').append($('planbox'));
+  $('v-details').append($('detailsbox'));
   showView('set');
 }
 function showView(n){
   VIEW = n;
-  for(const v of ['dash','set','don','plan']){
+  for(const v of ['dash','set','don','plan','details']){
     $('v-'+v).classList.toggle('on', v===n);
     const mi = document.getElementById('m-'+v);
     if(mi) mi.classList.toggle('on', v===n);
@@ -588,6 +591,7 @@ async function startTele(sn, force){
         const f = d.fields.find(x=>x.key===k[0]);
         return f ? `<tr><td>${k[1]}</td><td class="v">${f.value}</td></tr>` : '';
       }).join('')).join('');
+      $('detailsbox').classList.remove('hidden');
       if(!d.fields.length) $('telebody').innerHTML = '<tr><td class="small">Waiting for the battery to report registers — expect it within the first cycle after migration.</td></tr>';
       renderCtrl(d);
     }catch(e){}
