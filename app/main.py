@@ -968,7 +968,7 @@ def legal(page: str):
     if page == "refund":  # superseded by the donations policy
         from fastapi.responses import RedirectResponse
         return RedirectResponse("/legal/donations", status_code=301)
-    if page not in {"terms", "privacy", "donations"}:
+    if page not in {"terms", "privacy", "donations", "help"}:
         raise HTTPException(status_code=404)
     f = Path(__file__).parent / "static" / "legal" / f"{page}.html"
     return HTMLResponse(f.read_text(), headers={"Cache-Control": "no-store"})
