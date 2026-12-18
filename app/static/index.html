@@ -261,13 +261,15 @@ footer a{color:var(--ink3)}
 <div class="card" id="auth">
   <h2>Rescue your Homepower battery</h2>
   <p class="sub">The original cloud is gone — ReSpark brings your battery back online: live solar &amp; battery numbers, settings, schedules. Free, no subscription, no auto-charges.</p>
+  <form id="authform" action="/api/login" method="post" onsubmit="return authSubmit(event)">
   <label>Email</label>
-  <input id="email" type="email" placeholder="you@example.com" autocomplete="email">
+  <input id="email" name="username" type="email" placeholder="you@example.com" autocomplete="username">
   <label>Password</label>
-  <input id="pw" type="password" placeholder="min 8 chars" autocomplete="current-password">
-  <button onclick="reg()">Create account</button>
-  <button class="sec" onclick="login()">Sign in</button>
-  <button class="txt" style="margin-top:4px" onclick="forgotStart()">Forgot password?</button>
+  <input id="pw" name="password" type="password" placeholder="min 8 chars" autocomplete="current-password">
+  <button type="submit" class="sec">Sign in</button>
+  <button type="button" onclick="reg()">Create account</button>
+  <button type="button" class="txt" style="margin-top:4px" onclick="forgotStart()">Forgot password?</button>
+  </form>
   <div id="forgotbox" style="display:none">
     <p class="sub" id="fbHint" style="margin:8px 0 4px">We'll email you a 6-digit reset code.</p>
     <input id="fb_code" placeholder="6-digit code" inputmode="numeric" maxlength="6" style="margin-bottom:10px">
@@ -441,10 +443,11 @@ async function reg(){ busy(1); try{
   await api('/api/login',{email:$('email').value,password:$('pw').value}).then(d=>{tok=d.token;localStorage.setItem('respark_tok',tok);});
   afterLogin();
 }catch(e){ say(e.message); if(/sign in/i.test(e.message)) $('pw').focus(); } finally{ busy(0); } }
-async function login(){ busy(1); try{
+async function loginInner(){ busy(1); try{
   const d=await api('/api/login',{email:$('email').value,password:$('pw').value});
   tok=d.token; localStorage.setItem('respark_tok',tok); afterLogin();
 }catch(e){ say(e.message); } finally{ busy(0); } }
+function authSubmit(e){ e.preventDefault(); loginInner(); return false; }
 async function forgotStart(){
   const em = $('email').value.trim();
   if(!em){ say('Type your email above first, then press Forgot password'); return; }
