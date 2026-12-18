@@ -509,8 +509,7 @@ async function afterLogin(){
     }).join('') || '<p class="small">No devices bound yet.</p>';
     $('actions').innerHTML = '';
     d.devices.filter(x=>!x.migrated).forEach(dv=>{
-      $('actions').innerHTML += `<button onclick="migrate('${dv.sn}')">Migrate to ReSpark Cloud</button>`;
-      $('actions').innerHTML += `<p class="small">First time? <a href="/start?sn=${dv.sn}" style="color:var(--acc3,#34d399)">Set up your gateway</a> — one command, about 2 minutes. Migrate works once the gateway shows Online.</p>`; });
+      $('actions').innerHTML += `<button onclick="migrate('${dv.sn}')">Migrate to ReSpark Cloud</button>`; });
     if(allMig){
       allMigFlag = true;
       renderSub();
