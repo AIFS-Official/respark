@@ -27,6 +27,7 @@ DST=/home/respark/app
 cp "$SRC/main.py" "$DST/main.py.new"
 python3 -c "import ast; ast.parse(open('$DST/main.py.new').read())" || { echo "REFUSED: syntax error"; rm -f "$DST/main.py.new"; exit 1; }
 mv "$DST/main.py.new" "$DST/main.py"
+[ -f "$SRC/sampler.py" ] && cp "$SRC/sampler.py" "$DST/sampler.py"
 cp -r "$SRC/static/." "$DST/static/"
 chown -R respark:respark "$DST/main.py" "$DST/static"
 cp /tmp/respark_new/VERSION "$DST/VERSION"
