@@ -1088,6 +1088,45 @@ def legal(page: str):
     return HTMLResponse(f.read_text(), headers={"Cache-Control": "no-store"})
 
 
+# ---------- gateway bootstrap (setup wizard) ----------
+
+@app.get("/start", response_class=HTMLResponse)
+def start_wizard():
+    f = Path(__file__).parent / "static" / "start.html"
+    return HTMLResponse(f.read_text(), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/agent.sh")
+def agent_script(sn: str = "", tk: str = ""):
+    # Personal installer: sn/tk are baked into the script text (query params are
+    # stripped by nginx before logging, so the device token never reaches the log).
+    sn = "".join(ch for ch in sn if ch.isdigit())[:16]
+    tk = "".join(ch for ch in tk if ch in "0123456789abcdef")[:32]
+    f = (Path(__file__).parent / "static" / "agent.sh").read_text()
+    f = f.replace("__SN__", sn).replace("__TK__", tk)
+    return Response(f, media_type="text/plain", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/setup-cmd")
+def setup_cmd(request: Request):
+    u = require_user(request)
+    with db() as c:
+        rows = c.execute(
+            "SELECT sn, agent_token, migrated FROM devices WHERE user_id=? ORDER BY migrated, sn",
+            (u["id"],),
+        ).fetchall()
+    rows = [r for r in rows if r["agent_token"]]
+    if not rows:
+        raise HTTPException(404, "bind your serial first")
+    d = rows[0]
+    gw = os.environ.get("RESPARK_GATEWAY_SSH", "homepower@192.168.1.5")
+    port = os.environ.get("RESPARK_GATEWAY_PORT", "34522")
+    url = f"https://respark.cloud/agent.sh?sn={d['sn']}&tk={d['agent_token']}"
+    cmd = (f"ssh -p {port} {gw} \"curl -sk '{url}' -o /tmp/rs.sh && sh /tmp/rs.sh\"")
+    alt = (f"ssh -p {port} {gw} \"wget -qO /tmp/rs.sh --no-check-certificate '{url}' && sh /tmp/rs.sh\"")
+    return {"sn": d["sn"], "migrated": bool(d["migrated"]), "cmd": cmd, "alt": alt}
+
+
 # ---------- subscriptions (Stripe) ----------
 import hmac
 import urllib.error

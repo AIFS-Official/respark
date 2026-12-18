@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Set up your gateway — ReSpark</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{background:#0B0F14;color:#E8EEF4;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;margin:0;padding:24px 16px}
+main{max-width:520px;margin:0 auto}
+a{color:#34d399}
+h1{font-size:22px;margin:8px 0 4px}
+h2{font-size:15px;margin:0 0 6px}
+.brand{color:#34d399;font-weight:700;letter-spacing:.5px}
+.sub{color:#8b98a5;font-size:13px;margin:0 0 24px}
+.step{background:#121a23;border:1px solid #1d2a38;border-radius:12px;padding:16px;margin:0 0 14px}
+.stepn{display:inline-block;width:22px;height:22px;border-radius:50%;background:#34d399;color:#06131d;font-weight:700;font-size:13px;text-align:center;line-height:22px;margin-right:8px}
+.cmd{background:#0a1118;border:1px solid #1d2a38;border-radius:8px;padding:10px 12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;word-break:break-all;margin:8px 0}
+button{background:#34d399;color:#06131d;border:0;border-radius:8px;padding:8px 14px;font-weight:700;font-size:13px;cursor:pointer}
+button.sec{background:transparent;color:#34d399;border:1px solid #34d399}
+.small{color:#8b98a5;font-size:12px;line-height:1.6}
+.hidden{display:none}
+.ok{color:#34d399}
+.warnline{color:#f59e0b}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">ReSpark</div>
+  <h1>Connect your gateway</h1>
+  <p class="sub">One-time setup, about 3 minutes. Everything after this is automatic.</p>
+
+  <div class="step">
+    <h2><span class="stepn">1</span>Account and serial</h2>
+    <p class="small">Sign in at <a href="/">respark.cloud</a> and bind your battery serial if you haven't yet. This page then shows your personal setup command below.</p>
+  </div>
+
+  <div class="step">
+    <h2><span class="stepn">2</span>Open a terminal</h2>
+    <p class="small">On a computer or phone <b>connected to your home Wi-Fi</b>:<br>
+    Mac: open <b>Terminal</b> · Windows 10/11: open <b>PowerShell</b> · iPhone: the <b>Shell</b> app, or ask us in the group.</p>
+  </div>
+
+  <div class="step">
+    <h2><span class="stepn">3</span>Run your setup command once</h2>
+    <div id="cmdwrap">
+      <p class="small">Please <a href="/">sign in</a> to get your personal command.</p>
+    </div>
+    <p class="small">You may be asked twice:<br>
+    &nbsp;&nbsp;• <i>Are you sure you want to continue connecting?</i> → type <b>yes</b><br>
+    &nbsp;&nbsp;• <i>password</i> → type your gateway's setup password (the one your installer gave you, nothing appears while typing; if you don't know it, message us)</p>
+  </div>
+
+  <div class="step">
+    <h2><span class="stepn">4</span>Come back and press Migrate</h2>
+    <p class="small">Within about a minute your gateway shows <b>Online</b> at <a href="/">respark.cloud</a>. Press <b>Migrate to ReSpark Cloud</b> — the gateway does the rest, including a reboot (about 2 minutes). You can watch the progress on your dashboard.</p>
+  </div>
+
+  <p class="small">Something not working? Message us in the Energizer Homepower User Group — we'll walk you through it. Your setup command contains a code that is unique to your battery; it can be re-issued any time.</p>
+</main>
+<script>
+const tok = localStorage.getItem('respark_tok') || '';
+async function load(){
+  if(!tok) return;
+  try{
+    const r = await fetch('/api/setup-cmd', {headers:{'authorization':'Bearer '+tok}});
+    if(!r.ok) return;
+    const d = await r.json();
+    document.getElementById('cmdwrap').innerHTML =
+      '<div class="cmd" id="cmdbody">'+d.cmd.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div>'+
+      '<button onclick="cp()">Copy command</button> '+
+      '<button class="sec" onclick="alt()">Show alternative (wget)</button>'+
+      '<p class="small" id="altnote" style="display:none">If the first command says curl not found, run this instead:</p>'+
+      '<p class="small">Gateway serial: <b>'+d.sn+'</b></p>';
+    window._alt = d.alt;
+  }catch(e){}
+}
+function cp(){
+  navigator.clipboard.writeText(document.getElementById('cmdbody').textContent)
+    .then(()=>{ document.querySelector('#cmdwrap button').textContent='Copied ✓'; });
+}
+function alt(){
+  const n=document.getElementById('altnote'); n.style.display='block'; n.textContent=window._alt;
+}
+load();
+</script>
+</body>
+</html>

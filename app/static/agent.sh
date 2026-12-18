@@ -1,0 +1,71 @@
+#!/bin/sh
+# ReSpark gateway setup — installs the ReSpark agent (task puller) on the gateway.
+# Get your personal command at https://respark.cloud/start
+# Manual use: sh agent.sh <SN> <TOKEN>
+SN="__SN__"
+TOKEN="__TK__"
+API="https://respark.cloud"
+[ -n "$1" ] && SN="$1"
+[ -n "$2" ] && TOKEN="$2"
+if [ -z "$SN" ] || [ -z "$TOKEN" ]; then
+  echo "ERROR: missing setup code. Copy the full command again from https://respark.cloud/start"
+  exit 1
+fi
+
+mkdir -p /etc/respark
+
+cat > /usr/sbin/respark-agent <<'AGENT_EOF'
+#!/bin/sh
+# ReSpark agent — gateway-side task puller (cron: * * * * * /usr/sbin/respark-agent)
+# Requires: /etc/respark/agent.conf with API= SN= TOKEN=
+C=/etc/respark/agent.conf
+[ -f "$C" ] || exit 0
+. "$C"
+[ -n "$API" ] && [ -n "$SN" ] && [ -n "$TOKEN" ] || exit 0
+
+T=/tmp/respark_task.sh
+URL="$API/agent/task?sn=$SN&token=$TOKEN"
+
+if command -v curl >/dev/null 2>&1; then
+  CODE=$(curl -m 15 -sk "$URL" -o "$T" -w "%{http_code}" 2>/dev/null)
+  [ "$CODE" = "200" ] || exit 0
+else
+  rm -f "$T"
+  wget -q --no-check-certificate -T 15 -O "$T" "$URL" 2>/dev/null || exit 0
+fi
+[ -s "$T" ] || exit 0
+
+OUT=$(sh "$T" 2>&1 | head -c 1500)
+if command -v curl >/dev/null 2>&1; then
+  curl -m 15 -sk -X POST "$API/agent/ack?sn=$SN&token=$TOKEN" --data-binary "$OUT" -H 'Content-Type: text/plain' >/dev/null 2>&1
+else
+  printf '%s' "$OUT" > /tmp/respark_ack.txt
+  wget -q --no-check-certificate -T 15 -O /dev/null \
+    --header 'Content-Type: text/plain' \
+    --post-file /tmp/respark_ack.txt \
+    "$API/agent/ack?sn=$SN&token=$TOKEN" 2>/dev/null
+  rm -f /tmp/respark_ack.txt
+fi
+rm -f "$T"
+exit 0
+AGENT_EOF
+chmod 755 /usr/sbin/respark-agent
+
+umask 077
+cat > /etc/respark/agent.conf <<EOF
+API=$API
+SN=$SN
+TOKEN=***
+EOF
+
+CRON_FILE=/etc/crontabs/root
+touch "$CRON_FILE"
+if ! grep -qF "respark-agent" "$CRON_FILE"; then
+  echo "* * * * * /usr/sbin/respark-agent" >> "$CRON_FILE"
+  /etc/init.d/cron restart 2>/dev/null || true
+fi
+
+/usr/sbin/respark-agent >/dev/null 2>&1 &
+
+echo "Done. ReSpark agent installed."
+echo "Return to https://respark.cloud and press Migrate once your gateway shows Online (about 1 minute)."
