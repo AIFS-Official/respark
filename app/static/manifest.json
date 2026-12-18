@@ -2,7 +2,7 @@
   "name": "ReSpark",
   "short_name": "ReSpark",
   "description": "Homepower Battery rescue service",
-  "start_url": "/?home=v6",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#2BB673",
   "theme_color": "#2BB673",
@@ -20,5 +20,7 @@
       "purpose": "any maskable"
     }
   ],
-  "id": "https://respark.cloud/app-v6"
+  "id": "/",
+  "scope": "/",
+  "orientation": "portrait"
 }
