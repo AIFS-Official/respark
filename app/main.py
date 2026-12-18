@@ -658,10 +658,20 @@ def register(body: Cred, request: Request):
     return {"ok": True}
 
 
+@app.post("/api/logout")
+def logout(request: Request):
+    tok = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip()
+    if tok:
+        with db() as c:
+            c.execute("DELETE FROM sessions WHERE token=?", (tok,))
+    return {"ok": True}
+
+
 @app.post("/api/login")
 def login(body: Cred, request: Request):
     _rate("login:" + _client_ip(request), 10, 60, "Too many sign-in attempts — wait a minute")
     with db() as c:
+        c.execute("DELETE FROM sessions WHERE created < ?", (time.time() - 90 * 86400,))  # 90-day rolling expiry
         u = c.execute(
             "SELECT * FROM users WHERE email=?",
             (body.email.strip().lower(),),
@@ -1170,6 +1180,11 @@ async def stripe_webhook(request: Request):
     body = await request.body()
     parts = dict(kv.split("=", 1) for kv in request.headers.get("stripe-signature", "").split(",") if "=" in kv)
     ts, s1 = parts.get("t", ""), parts.get("v1", "")
+    try:  # reject replays older than 5 minutes
+        if abs(time.time() - int(ts)) > 300:
+            raise HTTPException(400, "stale webhook")
+    except ValueError:
+        raise HTTPException(400, "bad webhook timestamp")
     mac = hmac.new(STRIPE_WH.encode(), f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
     if not hmac.compare_digest(mac, s1):
         raise HTTPException(400, "bad signature")

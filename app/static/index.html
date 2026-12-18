@@ -468,7 +468,7 @@ async function forgotConfirm(){
     localStorage.setItem('respark_tok', r.token); location.href = '/';
   }catch(e){ say(e.message); }
 }
-function logout(){ tok=''; localStorage.removeItem('respark_tok'); location.reload(); }
+function logout(){ const t=tok; tok=''; localStorage.removeItem('respark_tok'); if(t) fetch('/api/logout',{method:'POST',headers:{'authorization':'Bearer '+t}}).catch(()=>{}); location.reload(); }
 
 async function afterLogin(){
   try{
