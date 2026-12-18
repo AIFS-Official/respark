@@ -51,6 +51,9 @@ def init() -> None:
             CREATE TABLE IF NOT EXISTS donations(
               id INTEGER PRIMARY KEY, user_id INTEGER, aud_cents INTEGER, note TEXT,
               created REAL, paid INTEGER DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS history(
+              sn TEXT, ts INTEGER, pv REAL, exp REAL, imp REAL, soc INTEGER,
+              PRIMARY KEY(sn, ts));
             """
         )
         for col in ("plan TEXT DEFAULT 'free'", "stripe_customer_id TEXT", "stripe_sub_id TEXT",
@@ -894,6 +897,66 @@ def telemetry(request: Request, sn: str = ""):
         if len(parts) >= 2 and parts[1] in mine and (not sn or parts[1] == sn):
             out[topic] = val
     return {"telemetry": out}
+
+
+# ---------- history (sampled 10-min snapshots -> energy buckets) ----------
+
+@app.get("/api/history")
+def history(request: Request, sn: str, range: str = "24h", off: float = 0):
+    u = require_user(request)
+    with db() as c:
+        mine = {r["sn"] for r in c.execute(
+            "SELECT sn FROM devices WHERE user_id=?", (u["id"],))}
+        if sn not in mine:
+            raise HTTPException(403, "not your device")
+        span = {"24h": 86400, "7d": 7 * 86400, "14d": 14 * 86400, "30d": 30 * 86400}.get(range)
+        if not span:
+            raise HTTPException(400, "range must be 24h|7d|14d|30d")
+        now = time.time()
+        rows = c.execute(
+            "SELECT ts, pv, exp, imp FROM history WHERE sn=? AND ts>=? ORDER BY ts",
+            (sn, now - span - 86400)).fetchall()
+        first = c.execute("SELECT MIN(ts) FROM history WHERE sn=?", (sn,)).fetchone()[0]
+    if not rows:
+        return {"buckets": [], "totals": {"pv": 0, "imp": 0, "exp": 0}, "first_ts": None}
+
+    # per-sample energy deltas from daily-reset cumulative counters
+    deltas = []  # (ts, pv_wh, imp_wh, exp_wh)
+    prev = None
+    for r in rows:
+        d = {}
+        for k in ("pv", "exp", "imp"):
+            v = r[k] or 0.0
+            if prev is None:
+                d[k] = None                      # baseline sample, no delta yet
+            elif v + 0.05 < (prev[k] or 0.0):
+                d[k] = max(v, 0.0)               # counter reset (new local day)
+            else:
+                d[k] = max(v - (prev[k] or 0.0), 0.0)
+        if prev is not None:
+            deltas.append((r["ts"], d["pv"], d["imp"], d["exp"]))
+        prev = r
+
+    hour_off = int(off * 3600)
+    if range == "24h":
+        nb, step, fmt = 24, 3600, "hour"
+    else:
+        nb, step, fmt = int(range[:-1]), 86400, "day"
+    start = (int(now) - hour_off) // step * step + hour_off - (nb - 1) * step
+    buckets = []
+    for i in range(nb):
+        t0 = start + i * step
+        pv = imp = exp = 0.0
+        for ts, dp, di, de in deltas:
+            if t0 <= ts < t0 + step:
+                pv += dp or 0; imp += di or 0; exp += de or 0
+        lt = time.gmtime(t0 + hour_off)
+        label = (f"{lt.tm_hour:02d}:00" if fmt == "hour" else f"{lt.tm_mon}/{lt.tm_mday}")
+        buckets.append({"t": t0, "label": label,
+                        "pv": round(pv, 2), "imp": round(imp, 2), "exp": round(exp, 2)})
+    tot = {k: round(sum(b[k] for b in buckets), 2) for k in ("pv", "imp", "exp")}
+    return {"buckets": buckets, "totals": tot, "first_ts": first}
+
 
 
 # ---------- agent channel (plain text, busybox-friendly) ----------

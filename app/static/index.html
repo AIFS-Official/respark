@@ -238,6 +238,7 @@ footer a{color:var(--ink3)}
       <div class="gsec">MONITOR</div>
       <a href="#" id="m-dash" onclick="return go('dash')"><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13a8 8 0 0 1 16 0"/><path d="M12 13l3.5-3.5"/><path d="M4 13v3h16v-3"/></svg>Dashboard</a>
       <a href="#" id="m-details" onclick="return go('details')"><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Details</a>
+      <a href="#" id="m-history" onclick="return go('history')"><svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M5 20v-6M10 20V8M15 20v-9M20 20V5"/></svg>History</a>
       
       <div class="gsec">CONFIGURE</div>
       
@@ -352,6 +353,7 @@ footer a{color:var(--ink3)}
 <div class="view" id="v-don"></div>
 <div class="view" id="v-plan"></div>
 <div class="view" id="v-details"></div>
+<div class="view" id="v-history"></div>
 <div class="view" id="v-profile"></div>
 <div class="card hidden" id="profilebox">
   <h2>Profile</h2>
@@ -534,14 +536,105 @@ function mountViews(){
 }
 function showView(n){
   VIEW = n;
-  for(const v of ['dash','set','don','plan','details','profile']){
+  for(const v of ['dash','set','don','plan','details','history','profile']){
     $('v-'+v).classList.toggle('on', v===n);
     const mi = document.getElementById('m-'+v);
     if(mi) mi.classList.toggle('on', v===n);
   }
   $('gmenu').classList.remove('open');
 }
-function go(n){ showView(n); if(n==='plan' && lastSn) planLoad(); if(n==='profile') profileRender(); return false; }
+function go(n){ showView(n); if(n==='plan' && lastSn) planLoad(); if(n==='history' && lastSn) histLoad(); if(n==='profile') profileRender(); return false; }
+
+/* ---------- History ---------- */
+const HIST_SERIES = [['pv','Solar made','#37D892'], ['imp','Grid import','#5AA9FF'], ['exp','Grid export','#FFA24C']];
+const HIST_RANGES = ['24h','7d','14d','30d'];
+let _hist = {range:'24h', on:{pv:1, imp:1, exp:1}, data:null, sel:null, busy:false};
+
+async function histLoad(){
+  if(_hist.busy) return; _hist.busy = true;
+  const box = $('v-history');
+  if(!_hist.data) box.innerHTML = '<div class="card"><h2>History</h2><p class="sub">Loading…</p></div>';
+  try{
+    const off = -new Date().getTimezoneOffset()/60;
+    _hist.data = await api(`/api/history?sn=${lastSn}&range=${_hist.range}&off=${off}`);
+    histRender();
+  }catch(e){ box.innerHTML = `<div class="card"><h2>History</h2><p class="sub">${e.message}</p></div>`; }
+  _hist.busy = false;
+}
+
+function histRender(){
+  const box = $('v-history'), d = _hist.data;
+  const on = HIST_SERIES.filter(s => _hist.on[s[0]]);
+  let h = `<div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center">History
+    <span style="font-size:11px;color:var(--ink3);font-weight:400" id="h_note"></span></h2>`;
+  h += `<div style="display:flex;gap:6px;margin:8px 0 4px">` +
+    HIST_RANGES.map(r=>`<button class="${r===_hist.range?'primary':'sec'}" style="flex:1;padding:8px 0;font-size:12.5px" onclick="histRange('${r}')">${r.toUpperCase()}</button>`).join('') + `</div>`;
+  h += `<div style="display:flex;gap:6px;margin:4px 0 10px">` +
+    HIST_SERIES.map(s=>`<button class="${_hist.on[s[0]]?'':'sec'}" style="flex:1;padding:7px 0;font-size:12px;border-color:${s[2]};color:${_hist.on[s[0]]?'#04120B':'#'+s[2].slice(1)};${_hist.on[s[0]]?`background:${s[2]}`:''}" onclick="histToggle('${s[0]}')">${s[1]}</button>`).join('') + `</div>`;
+  if(!d || !d.buckets.length){
+    h += `<p class="sub" id="h_note"></p><p class="sub">History sampling just started — curves will fill in as data accrues.</p></div>`;
+    box.innerHTML = h; return;
+  }
+  h += `<div style="overflow-x:auto"><div id="h_svg"></div></div>`;
+  h += `<p class="sub" id="h_sel" style="min-height:18px;margin:6px 0 2px">Tap a column for details.</p>`;
+  h += `<div style="display:flex;gap:10px;flex-wrap:wrap;font-size:12px;margin-top:6px">` +
+    HIST_SERIES.map(s=>`<span style="color:var(--ink2)"><i style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${s[2]};margin-right:5px"></i>${s[1]}: <b>${d.totals[s[0]].toFixed(2)} kWh</b></span>`).join('') + `</div>`;
+  h += `</div>`;
+  box.innerHTML = h;
+  histDraw();
+  if(d.first_ts){
+    const hrs = Math.max(0,(Date.now()/1000 - d.first_ts)/3600);
+    const need = _hist.range==='24h' ? 24 : parseInt(_hist.range);
+    if(hrs < need) $('h_note').textContent = `collecting… ${hrs.toFixed(0)}h of data so far`;
+  }
+}
+
+function histDraw(){
+  const d = _hist.data, el = $('h_svg'); if(!el) return;
+  const B = d.buckets, W = Math.max(360, B.length * Math.max(18, (HIST_SERIES.filter(s=>_hist.on[s[0]]).length*9)+8));
+  const H = 190, ml = 34, mr = 6, mt = 10, mb = 24;
+  const act = HIST_SERIES.filter(s => _hist.on[s[0]]);
+  const maxv = Math.max(0.5, ...B.map(b => Math.max(...act.map(s => b[s[0]] || 0)))) * 1.18;
+  const pw = W - ml - mr, ph = H - mt - mb, gw = pw / B.length;
+  const bw = Math.min(12, Math.max(3, (gw - 6) / Math.max(1, act.length)));
+  let s = `<svg viewBox="0 0 ${W} ${H}" style="width:${W}px;height:${H}px;font-family:inherit">`;
+  for(const gy of [0, 0.5, 1]){
+    const y = mt + ph - gy * ph;
+    s += `<line x1="${ml}" y1="${y}" x2="${W-mr}" y2="${y}" stroke="#22303d" stroke-dasharray="${gy?'3 4':'0'}"/>`;
+    s += `<text x="${ml-5}" y="${y+3.5}" font-size="9" fill="#6b7d8c" text-anchor="end">${(maxv*gy).toFixed(1)}</text>`;
+  }
+  const lblEvery = Math.ceil(B.length / (pw/42));
+  B.forEach((b, i) => {
+    const gx = ml + i * gw;
+    if(i % lblEvery === 0) s += `<text x="${gx+gw/2}" y="${H-7}" font-size="9" fill="#6b7d8c" text-anchor="middle">${b.label}</text>`;
+    act.forEach((sr, j) => {
+      const v = b[sr[0]] || 0, bh = Math.max(v>0?2:0, v/maxv*ph);
+      const x = gx + (gw - bw*act.length)/2 + j*bw;
+      s += `<rect x="${x.toFixed(1)}" y="${(mt+ph-bh).toFixed(1)}" width="${(bw-2).toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${sr[2]}" opacity="${_hist.sel===null||_hist.sel===i?0.95:0.35}"/>`;
+    });
+    s += `<rect x="${gx.toFixed(1)}" y="${mt}" width="${gw.toFixed(1)}" height="${ph}" fill="transparent" onclick="histSel(${i})"/>`;
+  });
+  s += `</svg>`;
+  el.innerHTML = s;
+}
+
+function histSel(i){
+  _hist.sel = (_hist.sel === i) ? null : i;
+  const el = $('h_sel');
+  if(_hist.sel === null && el) el.textContent = 'Tap a column for details.';
+  else if(_hist.sel !== null && el){
+    const b = _hist.data.buckets[_hist.sel];
+    el.innerHTML = `<b>${b.label}</b> — ` + HIST_SERIES.map(sr=>`${sr[1]} ${b[sr[0]].toFixed(2)} kWh`).join(' · ');
+  }
+  histDraw();
+}
+
+function histRange(r){ _hist.range = r; _hist.sel = null; _hist.data = null; histLoad(); }
+function histToggle(k){
+  const cnt = HIST_SERIES.filter(s=>_hist.on[s[0]]).length;
+  if(_hist.on[k] && cnt === 1) return;   // keep at least one series
+  _hist.on[k] = !_hist.on[k]; histRender();
+}
 
 const PLAN_DAY_LABELS = [['mon','Mo'],['tue','Tu'],['wed','We'],['thu','Th'],['fri','Fr'],['sat','Sa'],['sun','Su']];
 const PLAN_CATS = [['discharge','Discharge','Battery powers the home'],
