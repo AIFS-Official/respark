@@ -21,10 +21,17 @@ def main():
     per_sn = {}
     for topic, val in raw.items():
         parts = topic.split("/")
-        if len(parts) < 2 or parts[0] != "Enertek" or not isinstance(val, str):
+        if len(parts) < 3 or parts[0] != "Enertek" or not isinstance(val, dict):
             continue
         sn = parts[1]
-        regs = decode_frames(val)
+        payload = str(val.get("payload", ""))
+        p = payload.strip().lower()
+        # keep only fn04 input-register frames (raw or seq-prefixed)
+        ok = p.startswith("0104") or (len(p) > 8 and p[:2] in [f"{x:x}" for x in range(0x30, 0x3A)]
+                                      and p[2:4] == "02" and p[4:8] == "0104")
+        if not ok:
+            continue
+        regs = decode_frames(payload)
         if regs:
             per_sn.setdefault(sn, {}).update(regs)
     ts = int(time.time()) // 600 * 600
