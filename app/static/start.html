@@ -128,7 +128,7 @@ function tab(which){
     document.getElementById('tb-'+o).classList.toggle('on', o===which);
   });
 }
-function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function put(id, html){ const el=document.getElementById(id); el.innerHTML=html; }
 function putText(id, text){ put(id, esc(text)); }
 function phWrap(text){ return esc(text).replace(/&lt;gateway-ip&gt;/g, '<span class="ph">&lt;gateway-ip&gt;</span>'); }
