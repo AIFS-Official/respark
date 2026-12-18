@@ -543,7 +543,7 @@ function showView(n){
   }
   $('gmenu').classList.remove('open');
 }
-function go(n){ showView(n); if(n==='plan' && lastSn) planLoad(); if(n==='history' && lastSn) histLoad(); if(n==='profile') profileRender(); return false; }
+function go(n){ showView(n); if(n==='plan' && lastSn) planLoad(); if(n==='history' && lastSn) histLoad(); if(n==='don') renderSub(); if(n==='profile') profileRender(); return false; }
 
 /* ---------- History ---------- */
 const HIST_SERIES = [['pv','Solar made','#37D892'], ['imp','Grid import','#5AA9FF'], ['exp','Grid export','#FFA24C']];
