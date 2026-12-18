@@ -69,6 +69,11 @@ def init() -> None:
         except sqlite3.OperationalError:
             pass  # column already present
 
+        try:
+            c.execute("ALTER TABLE devices ADD COLUMN gateway_ip TEXT")
+        except sqlite3.OperationalError:
+            pass  # column already present
+
 
 init()
 
@@ -1086,6 +1091,74 @@ def legal(page: str):
         raise HTTPException(status_code=404)
     f = Path(__file__).parent / "static" / "legal" / f"{page}.html"
     return HTMLResponse(f.read_text(), headers={"Cache-Control": "no-store"})
+
+
+# ---------- gateway bootstrap (setup wizard) ----------
+
+def _person(sn: str, tk: str):
+    sn = "".join(ch for ch in sn if ch.isdigit())[:16]
+    tk = "".join(ch for ch in tk if ch in "0123456789abcdef")[:32]
+    return sn, tk
+
+
+def _inject(fname: str, sn: str, tk: str) -> Response:
+    # Query params never reach the nginx log (query stripped), so the device
+    # token in URLs stays out of the logs.
+    body = (Path(__file__).parent / "static" / fname).read_text()
+    body = body.replace("__SN__", sn).replace("__TK__", tk)
+    return Response(body, media_type="text/plain", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/start", response_class=HTMLResponse)
+def start_wizard():
+    f = Path(__file__).parent / "static" / "start.html"
+    return HTMLResponse(f.read_text(), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/go")
+@app.get("/agent.sh")
+def go_script(sn: str = "", tk: str = ""):
+    sn, tk = _person(sn, tk)
+    return _inject("agent.sh", sn, tk)
+
+
+@app.get("/find")
+def find_sh(sn: str = "", tk: str = ""):
+    sn, tk = _person(sn, tk)
+    return _inject("find.sh", sn, tk)
+
+
+@app.get("/find.ps1")
+def find_ps1(sn: str = "", tk: str = ""):
+    sn, tk = _person(sn, tk)
+    return _inject("find.ps1", sn, tk)
+
+
+@app.post("/api/gwip")
+def gwip_report(sn: str = "", tk: str = "", ip: str = ""):
+    sn, tk = _person(sn, tk)
+    if not re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", ip or "") or not agent_auth(sn, tk):
+        raise HTTPException(403, "bad report")
+    with db() as c:
+        c.execute("UPDATE devices SET gateway_ip=? WHERE sn=?", (ip, sn))
+    return {"ok": True}
+
+
+@app.get("/api/setup-cmd")
+def setup_cmd(request: Request):
+    u = require_user(request)
+    with db() as c:
+        rows = c.execute(
+            "SELECT sn, agent_token, migrated, gateway_ip FROM devices "
+            "WHERE user_id=? ORDER BY migrated, sn",
+            (u["id"],),
+        ).fetchall()
+    rows = [r for r in rows if r["agent_token"]]
+    if not rows:
+        raise HTTPException(404, "bind your serial first")
+    d = rows[0]
+    return {"sn": d["sn"], "tk": d["agent_token"], "migrated": bool(d["migrated"]),
+            "gateway_ip": d["gateway_ip"] or ""}
 
 
 # ---------- subscriptions (Stripe) ----------
