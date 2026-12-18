@@ -55,10 +55,18 @@ see or store your card number).</li>
 </ul>
 
 <h2>Retention &amp; your rights</h2>
-<p>Device telemetry is kept while your account is active. When you delete your account
-(email <a href="mailto:support@respark.cc">support@respark.cc</a>), your account and
-device data are deleted within <strong>30 days</strong>; short-term server logs expire on their
-own.</p>
+<p>We store the minimum needed to run the service: your email address (sign-in &amp; support),
+a salted password hash (never the password itself), your battery's serial number and settings,
+and <strong>energy history</strong> — daily-aggregated solar generation, grid import and export
+sampled from your battery — kept for a rolling <strong>45 days</strong>. Live telemetry is read
+on demand and not stored beyond that history.</p>
+<p>Signed-in sessions expire automatically after 90 days. Encrypted backups are retained for
+up to <strong>14 days</strong>; when you delete data, it is removed from the live system
+immediately and from backups within that 14-day window. All traffic between your device and our
+servers travels over HTTPS/TLS.</p>
+<p>When you delete your account (one tap in Profile, or email
+<a href="mailto:support@respark.cc">support@respark.cc</a>), your account, energy history
+and device links are deleted on the spot; short-term server logs expire on their own.</p>
 <p>You can ask us at any time to access, correct, or delete your personal information, and you
 may complain to the Office of the Privacy Commissioner (NZ) or the OAIC (Australia).</p>
 
