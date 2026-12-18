@@ -577,6 +577,10 @@ function histRender(){
   }
   h += `<div style="overflow-x:auto"><div id="h_svg"></div></div>`;
   h += `<p class="sub" id="h_sel" style="min-height:18px;margin:6px 0 2px">Tap a column for details.</p>`;
+  h += `<details class="more"><summary>Show data table</summary><table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:6px">` +
+       `<tr style="color:var(--ink3);text-align:right"><th style="text-align:left">Time</th><th style="color:#37D892">Solar</th><th style="color:#5AA9FF">Import</th><th style="color:#FFA24C">Export</th></tr>` +
+       d.buckets.map(b=>`<tr style="text-align:right;border-top:1px solid #1a222c"><td style="text-align:left;color:var(--ink3)">${b.label}</td><td>${b.pv.toFixed(2)}</td><td>${b.imp.toFixed(2)}</td><td>${b.exp.toFixed(2)}</td></tr>`).join('') +
+       `</table></details>`;
   h += `<div style="display:flex;gap:10px;flex-wrap:wrap;font-size:12px;margin-top:6px">` +
     HIST_SERIES.map(s=>`<span style="color:var(--ink2)"><i style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${s[2]};margin-right:5px"></i>${s[1]}: <b>${d.totals[s[0]].toFixed(2)} kWh</b></span>`).join('') + `</div>`;
   h += `</div>`;
