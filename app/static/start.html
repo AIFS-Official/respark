@@ -8,7 +8,7 @@
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
-body{background:#0B0F14;color:#E8EEF4;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;margin:0;padding:24px 16px}
+body{background:#0B0F14;color:#E8EEF4;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;margin:0;padding:24px 16px 72px}
 main{max-width:560px;margin:0 auto}
 a{color:#34d399}
 h1{font-size:22px;margin:8px 0 4px}
@@ -16,13 +16,16 @@ h2{font-size:15px;margin:0 0 6px}
 .brand{color:#34d399;font-weight:700;letter-spacing:.5px}
 .sub{color:#8b98a5;font-size:13px;margin:0 0 18px}
 .tabs{display:flex;gap:8px;margin:0 0 18px}
-.tabs button{flex:1;background:#121a23;color:#8b98a5;border:1px solid #1d2a38;border-radius:10px;padding:10px 0;font-weight:700;font-size:13px;cursor:pointer}
-.tabs button.on{background:#16222e;color:#34d399;border-color:#34d399}
+.tabs button{flex:1;background:#121a23;color:#c6d2de;border:1px solid #2a3a4c;border-radius:10px;padding:11px 0;font-weight:700;font-size:13px;cursor:pointer}
+.tabs button.on{background:#16222e;color:#34d399;border:2px solid #34d399}
 .step{background:#121a23;border:1px solid #1d2a38;border-radius:12px;padding:16px;margin:0 0 14px}
 .stepn{display:inline-block;width:22px;height:22px;border-radius:50%;background:#34d399;color:#06131d;font-weight:700;font-size:13px;text-align:center;line-height:22px;margin-right:8px}
 .cmd{background:#0a1118;border:1px solid #1d2a38;border-radius:8px;padding:10px 12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;word-break:break-all;margin:8px 0;line-height:1.6}
-button.go{background:#34d399;color:#06131d;border:0;border-radius:8px;padding:7px 14px;font-weight:700;font-size:13px;cursor:pointer}
+button.go{background:transparent;color:#E8EEF4;border:1px solid #3A4B5E;border-radius:8px;padding:6px 14px;font-weight:600;font-size:12px;cursor:pointer}
+button.go:hover{border-color:#34d399}
+button.go.copied{color:#34d399;border-color:#34d399}
 .small{color:#8b98a5;font-size:12px;line-height:1.7}
+.ph{color:#fbbf24}
 .hidden{display:none}
 .found{color:#34d399;font-weight:700}
 code{color:#E8EEF4}
@@ -57,7 +60,7 @@ code{color:#E8EEF4}
         <p class="small">This computer must be on your home Wi-Fi (not a guest network). Copy and run — usually under a minute:</p>
         <div class="cmd" id="find-mac"></div>
         <button class="go" data-cmd="find-mac">Copy command</button>
-        <p class="small" id="findhint-mac" style="display:none" class="found">Gateway found ✓ Your step-3 command now has the address filled in below.</p>
+        <p class="small found" id="findhint-mac" style="display:none">Gateway found ✓ Your step-3 command now has the address filled in below.</p>
       </div>
       <div class="step">
         <h2><span class="stepn">3</span>Switch to ReSpark cloud</h2>
@@ -126,17 +129,19 @@ function tab(which){
   });
 }
 function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
-function put(id, text){ const el=document.getElementById(id); el.innerHTML=esc(text); }
+function put(id, html){ const el=document.getElementById(id); el.innerHTML=html; }
+function putText(id, text){ put(id, esc(text)); }
+function phWrap(text){ return esc(text).replace(/&lt;gateway-ip&gt;/g, '<span class="ph">&lt;gateway-ip&gt;</span>'); }
 function render(){
   if(!D) return;
   const sn=D.sn, tk=D.tk;
-  put('find-mac', "curl -ks 'https://respark.cloud/find?sn="+sn+"&tk="+tk+"' -o find.sh && bash find.sh");
-  put('find-win', 'powershell -ExecutionPolicy Bypass -Command "iwr -useb \'https://respark.cloud/find.ps1?sn='+sn+'&tk='+tk+'\' | iex"');
+  putText('find-mac', "curl -ks 'https://respark.cloud/find?sn="+sn+"&tk="+tk+"' -o find.sh && bash find.sh");
+  putText('find-win', 'powershell -ExecutionPolicy Bypass -Command "iwr -useb \'https://respark.cloud/find.ps1?sn='+sn+'&tk='+tk+'\' | iex"');
   const ip = D.gateway_ip || '<gateway-ip>';
   const ssh = "ssh -p 34522 -o StrictHostKeyChecking=accept-new homepower@"+ip+" \"curl -ks 'https://respark.cloud/go?sn="+sn+"&tk="+tk+"' | sh\"";
-  put('sshbox', ssh); put('sshbox2', ssh);
-  put('phone1', 'ssh -p 34522 homepower@<gateway-ip>');
-  put('phone2', "curl -ks 'https://respark.cloud/go?sn="+sn+"&tk="+tk+"' | sh");
+  put('sshbox', phWrap(ssh)); put('sshbox2', phWrap(ssh));
+  put('phone1', phWrap('ssh -p 34522 homepower@<gateway-ip>'));
+  putText('phone2', "curl -ks 'https://respark.cloud/go?sn="+sn+"&tk="+tk+"' | sh");
   if(D.gateway_ip){
     ['findhint-mac','findhint-win'].forEach(i=>{const e=document.getElementById(i); if(e) e.style.display='block';});
   }
@@ -146,21 +151,15 @@ async function poll(){
   try{
     const r = await fetch('/api/setup-cmd', {headers:{'authorization':'Bearer '+tok}});
     if(r.ok){
-      const d = await r.json();
-      const fresh = !D || (d.gateway_ip && d.gateway_ip!==D.gateway_ip);
-      D = d; render();
-      if(fresh && !D.gateway_ip && !window._gaveup){
-        setTimeout(poll, 4000);
-      } else if(fresh && D.gateway_ip){
-        setTimeout(poll, 15000); // catch a re-run finding a different IP, gently
-      }
+      D = await r.json(); render();
     }
   }catch(e){}
+  setTimeout(poll, D && D.gateway_ip ? 15000 : 4000);
 }
 document.addEventListener('click', e=>{
   const b = e.target.closest('button.go'); if(!b) return;
   const txt = document.getElementById(b.dataset.cmd).textContent;
-  navigator.clipboard.writeText(txt).then(()=>{ const t=b.textContent; b.textContent='Copied ✓'; setTimeout(()=>b.textContent=t,1500); });
+  navigator.clipboard.writeText(txt).then(()=>{ const t=b.textContent; b.textContent='Copied ✓'; b.classList.add('copied'); setTimeout(()=>{b.textContent=t; b.classList.remove('copied');},1500); });
 });
 tab('mac');
 if(tok){ document.getElementById('panels').classList.remove('hidden'); document.getElementById('nosignin').classList.add('hidden'); poll(); }
