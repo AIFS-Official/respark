@@ -115,8 +115,13 @@ _RATE: dict = {}
 
 
 def _client_ip(request: Request) -> str:
-    xff = request.headers.get("x-forwarded-for", "")
-    return xff.split(",")[0].strip() if xff else (request.client.host if request.client else "?")
+    # Cloudflare fronts us and rewrites CF-Connecting-IP; XFF's first hop is
+    # client-spoofable (comma-stuffing would water the rate-limit buckets)
+    ip = request.headers.get("cf-connecting-ip", "")
+    if not ip:
+        xff = request.headers.get("x-forwarded-for", "")
+        ip = xff.split(",")[-1].strip() if xff else (request.client.host if request.client else "?")
+    return ip[:45]
 
 
 def _rate(key: str, limit: int, window: int, msg: str = "Too many attempts — please wait a moment"):
