@@ -811,6 +811,7 @@ def profile_delete(body: KillAccount, request: Request):
         if not checkpw(body.password, row["passhash"]):
             raise HTTPException(403, "Password is wrong")
         c.execute("UPDATE devices SET user_id=NULL WHERE user_id=?", (u["id"],))
+        c.execute("DELETE FROM history WHERE sn IN (SELECT sn FROM devices WHERE user_id=?)", (u["id"],))
         c.execute("DELETE FROM donations WHERE user_id=?", (u["id"],))
         c.execute("DELETE FROM sessions WHERE user_id=?", (u["id"],))
         c.execute("DELETE FROM users WHERE id=?", (u["id"],))
@@ -947,7 +948,7 @@ def history(request: Request, sn: str, rng: str = "24h", off: float = 0):
             deltas.append((r["ts"], d["pv"], d["imp"], d["exp"]))
         prev = r
 
-    hour_off = int(off * 3600)
+    hour_off = int(max(-14.0, min(14.0, float(off))) * 3600)  # clamp: sane timezone, no gmtime blowups
     if rng == "24h":
         nb, step, fmt = 24, 3600, "hour"
     else:
@@ -983,12 +984,15 @@ def agent_auth(sn: str, token: str) -> bool:
     """Accept matching token; or, within 10 min of a (re)claim, adopt the presented
     token once — a gateway holding a pre-claim token self-heals instead of being locked out."""
     with db() as c:
-        r = c.execute("SELECT agent_token, claimed FROM devices WHERE sn=?", (sn,)).fetchone()
+        r = c.execute("SELECT agent_token, claimed, last_seen FROM devices WHERE sn=?", (sn,)).fetchone()
         if not r:
             return False
         if r["agent_token"] == token:
             return True
-        if token and time.time() - (r["claimed"] or 0) < 600:
+        # self-heal only while no agent has checked in since (re)claim —
+        # otherwise an sn-guesser could poison the token inside the 10-min window
+        if (token and time.time() - (r["claimed"] or 0) < 600
+                and not (r["last_seen"] or 0) > (r["claimed"] or 0)):
             c.execute("UPDATE devices SET agent_token=? WHERE sn=?", (token, sn))
             return True
         return False
