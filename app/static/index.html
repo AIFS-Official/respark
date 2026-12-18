@@ -556,7 +556,7 @@ async function histLoad(){
   if(!_hist.data) box.innerHTML = '<div class="card"><h2>History</h2><p class="sub">Loading…</p></div>';
   try{
     const off = -new Date().getTimezoneOffset()/60;
-    _hist.data = await api(`/api/history?sn=${lastSn}&range=${_hist.range}&off=${off}`);
+    _hist.data = await api(`/api/history?sn=${lastSn}&rng=${_hist.range}&off=${off}`);
     histRender();
   }catch(e){ box.innerHTML = `<div class="card"><h2>History</h2><p class="sub">${e.message}</p></div>`; }
   _hist.busy = false;

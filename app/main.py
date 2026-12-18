@@ -902,14 +902,14 @@ def telemetry(request: Request, sn: str = ""):
 # ---------- history (sampled 10-min snapshots -> energy buckets) ----------
 
 @app.get("/api/history")
-def history(request: Request, sn: str, range: str = "24h", off: float = 0):
+def history(request: Request, sn: str, rng: str = "24h", off: float = 0):
     u = require_user(request)
     with db() as c:
         mine = {r["sn"] for r in c.execute(
             "SELECT sn FROM devices WHERE user_id=?", (u["id"],))}
         if sn not in mine:
             raise HTTPException(403, "not your device")
-        span = {"24h": 86400, "7d": 7 * 86400, "14d": 14 * 86400, "30d": 30 * 86400}.get(range)
+        span = {"24h": 86400, "7d": 7 * 86400, "14d": 14 * 86400, "30d": 30 * 86400}.get(rng)
         if not span:
             raise HTTPException(400, "range must be 24h|7d|14d|30d")
         now = time.time()
@@ -938,10 +938,10 @@ def history(request: Request, sn: str, range: str = "24h", off: float = 0):
         prev = r
 
     hour_off = int(off * 3600)
-    if range == "24h":
+    if rng == "24h":
         nb, step, fmt = 24, 3600, "hour"
     else:
-        nb, step, fmt = int(range[:-1]), 86400, "day"
+        nb, step, fmt = int(rng[:-1]), 86400, "day"
     start = (int(now) - hour_off) // step * step + hour_off - (nb - 1) * step
     buckets = []
     for i in range(nb):
