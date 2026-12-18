@@ -606,7 +606,7 @@ function histDraw(){
   const lblEvery = Math.ceil(B.length / (pw/42));
   B.forEach((b, i) => {
     const gx = ml + i * gw;
-    if(i % lblEvery === 0) s += `<text x="${gx+gw/2}" y="${H-7}" font-size="9" fill="#6b7d8c" text-anchor="middle">${b.label}</text>`;
+    if(i % lblEvery === 0 && gx < W - 36) s += `<text x="${gx+gw/2}" y="${H-7}" font-size="9" fill="#6b7d8c" text-anchor="middle">${b.label}</text>`;
     act.forEach((sr, j) => {
       const v = b[sr[0]] || 0, bh = Math.max(v>0?2:0, v/maxv*ph);
       const x = gx + (gw - bw*act.length)/2 + j*bw;
