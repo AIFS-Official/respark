@@ -3,11 +3,12 @@
 # Get your personal command at https://respark.cloud/start
 # Manual use: sh agent.sh <SN> <TOKEN>
 SN="__SN__"
-TOKEN="***"
+TKV="__TK__"
 API="https://respark.cloud"
 [ -n "$1" ] && SN="$1"
-[ -n "$2" ] && TOKEN="***"
-if [ -z "$SN" ] || [ -z "$TOKEN" ]; then
+[ -n "$2" ] && TKV="$2"
+[ "$TKV" = "__TK__" ] && TKV=""
+if [ -z "$SN" ] || [ -z "$TKV" ]; then
   echo "ERROR: missing setup code. Copy the full command again from https://respark.cloud/start"
   exit 1
 fi
@@ -55,7 +56,7 @@ umask 077
 cat > /etc/respark/agent.conf <<EOF
 API=$API
 SN=$SN
-TOKEN=***
+TOKEN=${TKV}
 EOF
 
 CRON_FILE=/etc/crontabs/root
