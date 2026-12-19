@@ -79,20 +79,21 @@ init()
 
 # Redirect proven on live gateway (see iot-vendor-re/energizer-respark.md): the
 # daemon ignores we2.mqtt and resolves the baked domain every connect, so we
-# remap the domain via /etc/hosts and port via firewall.user DNAT, then reboot
-# (nohup'd so the agent acks BEFORE the box goes down).
+# remap the domain via /etc/hosts and port via firewall.user DNAT, then reboot.
+# Background idiom PROVEN on this busybox (12-18): plain `( sleep N; cmd ) &`
+# survives the cron job teardown; nohup/setsid applets are missing/broken.
 BROKER_IP = "172.241.7.103"  # sg-sgp07.altare.global; re-dig if Altare reallocates
 MIGRATE_TMPL = (
     "grep -q in.tm.enertek /etc/hosts || echo '{ip} in.tm.enertek.com.au # respark' >> /etc/hosts\n"
     "grep -q 'DNAT.*{ip}:{port}' /etc/firewall.user || "
     "echo 'iptables -t nat -A OUTPUT -p tcp --dport 1884 -j DNAT --to-destination {ip}:{port}' >> /etc/firewall.user\n"
-    "nohup sh -c 'sleep 25; reboot' >/dev/null 2>&1 &\n"
+    "( sleep 25; reboot ) >/dev/null 2>&1 &\n"
     "echo MIGRATION-DONE\n"
 )
 ROLLBACK_TMPL = (
     "sed -i '/in\\.tm\\.enertek/d' /etc/hosts\n"
     "sed -i '/--dport 1884 -j DNAT/d' /etc/firewall.user\n"
-    "nohup sh -c 'sleep 25; reboot' >/dev/null 2>&1 &\n"
+    "( sleep 25; reboot ) >/dev/null 2>&1 &\n"
     "echo ROLLBACK-DONE\n"
 )
 
