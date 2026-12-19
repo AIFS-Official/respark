@@ -7,7 +7,7 @@ TKV="__TK__"
 API="https://respark.cloud"
 [ -n "$1" ] && SN="$1"
 [ -n "$2" ] && TKV="$2"
-[ "$TKV" = "__TK__" ] && TKV=""
+[ "$TKV" = "__T""K__" ] && TKV=""
 if [ -z "$SN" ] || [ -z "$TKV" ]; then
   echo "ERROR: missing setup code. Copy the full command again from https://respark.cloud/start"
   exit 1
