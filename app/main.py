@@ -1155,9 +1155,15 @@ def start_wizard():
     return HTMLResponse(f.read_text(), headers={"Cache-Control": "no-store"})
 
 
+@app.get("/api/echo")
+def _echo(request: Request):
+    return {"query": dict(request.query_params), "headers": {"ua": request.headers.get("user-agent", "")}}
+
+
 @app.get("/go")
 @app.get("/agent.sh")
-def go_script(sn: str = "", tk: str = ""):
+def go_script(sn: str = "", tk: str = "", request: Request = None):
+    print("GO hit raw:", dict(request.query_params) if request else "?", flush=True)
     sn, tk = _person(sn, tk)
     return _inject("agent.sh", sn, tk)
 
