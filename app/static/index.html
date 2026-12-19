@@ -510,7 +510,7 @@ async function afterLogin(){
     $('actions').innerHTML = '';
     d.devices.filter(x=>!x.migrated).forEach(dv=>{
       $('actions').innerHTML += `<button onclick="migrate('${dv.sn}')">Migrate to ReSpark Cloud</button>`;
-      $('actions').innerHTML += `<p class="small">Not set up yet? <a href="/start?sn=${dv.sn}" style="color:var(--acc3,#34d399)">Connect your gateway</a> — one terminal command, then come back and press Migrate.</p>`;
+      $('actions').innerHTML += `<p class="small">Not set up yet? <a href="/start?sn=${dv.sn}" style="color:var(--acc3,#34d399)">Connect your gateway</a> — one terminal command; the switch to ReSpark happens automatically.</p>`;
       $('actions').innerHTML += `<button class="sec" onclick="uninstall('${dv.sn}')">Remove ReSpark from this gateway</button>`;
       $('actions').innerHTML += `<p class="small">Leaving for good? Removes every ReSpark file from the gateway and releases the battery. Leave the cloud first.</p>`; });
     if(allMig){

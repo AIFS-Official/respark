@@ -1146,6 +1146,7 @@ def _inject(fname: str, sn: str, tk: str) -> Response:
     # token in URLs stays out of the logs.
     body = (Path(__file__).parent / "static" / fname).read_text()
     body = body.replace("__SN__", sn).replace("__TK__", tk)
+    body = body.replace("__BIP__", BROKER_IP).replace("__BPORT__", str(BROKER_PORT))
     return Response(body, media_type="text/plain", headers={"Cache-Control": "no-store"})
 
 
@@ -1172,6 +1173,19 @@ def find_sh(sn: str = "", tk: str = ""):
 def find_ps1(sn: str = "", tk: str = ""):
     sn, tk = _person(sn, tk)
     return _inject("find.ps1", sn, tk)
+
+
+@app.get("/api/setup-done")
+def setup_done(sn: str, tk: str):
+    # The installer flips hosts/DNAT itself and reports here, so a fresh
+    # gateway is on the ReSpark cloud with zero button presses.
+    if not agent_auth(sn, tk):
+        raise HTTPException(403, "bad token")
+    with db() as c:
+        c.execute(
+            "UPDATE devices SET migrated=1 WHERE sn=? AND user_id IS NOT NULL", (sn,)
+        )
+    return {"ok": True}
 
 
 @app.post("/api/gwip")

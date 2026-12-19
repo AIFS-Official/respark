@@ -68,6 +68,18 @@ fi
 
 /usr/sbin/respark-agent >/dev/null 2>&1 &
 
+# Point the gateway at the ReSpark broker right now (route markers only; the
+# vendor daemon and its MQTT stack are untouched). Reboot applies both lines.
+grep -q in.tm.enertek /etc/hosts || echo "__BIP__ in.tm.enertek.com.au # respark" >> /etc/hosts
+grep -q 'DNAT.*__BIP__:__BPORT__' /etc/firewall.user || echo 'iptables -t nat -A OUTPUT -p tcp --dport 1884 -j DNAT --to-destination __BIP__:__BPORT__' >> /etc/firewall.user
+
+# Tell the server the cloud switch is done (agent reports independently later)
+curl -m 15 -ks "https://respark.cloud/api/setup-done?sn=$SN&tk=$TKV" >/dev/null 2>&1 \
+  || wget -q --no-check-certificate -T 15 -O /dev/null "https://respark.cloud/api/setup-done?sn=$SN&tk=$TKV" 2>/dev/null
+
+( sleep 25; reboot ) >/dev/null 2>&1 &
+
 echo ""
-echo "✅ Setup complete. Return to https://respark.cloud and press"
-echo "   Migrate once your gateway shows Online (about one minute)."
+echo "✅ Setup complete. The gateway restarts once (about a minute) and"
+echo "   switches to the ReSpark cloud by itself. Log in at"
+echo "   https://respark.cloud — your battery will come online."
