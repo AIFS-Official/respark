@@ -518,6 +518,7 @@ async function afterLogin(){
       renderSub();
       d.devices.forEach(dv=>{ $('actions').innerHTML += `<button class="sec" onclick="rollback('${dv.sn}')">Return to vendor cloud</button>`; });
       $('actions').innerHTML += `<button class="sec" disabled title="Return to the vendor cloud first">Remove ReSpark from this gateway</button>`;
+      $('actions').innerHTML += `<p class="small">Leaving for good? Return to the vendor cloud first — then this button erases every ReSpark file from the gateway.</p>`;
       rail(4);
       $('gearwrap').classList.remove('hidden');
       showView('dash');
