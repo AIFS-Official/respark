@@ -96,6 +96,16 @@ ROLLBACK_TMPL = (
     "( sleep 25; reboot ) >/dev/null 2>&1 &\n"
     "echo ROLLBACK-DONE\n"
 )
+# Full exit: deletes every ReSpark file on the gateway; no reboot needed
+# (nothing cached survives the rm; daemon is already on the vendor path).
+UNINSTALL_TMPL = (
+    "sed -i '/in\\.tm\\.enertek/d' /etc/hosts\n"
+    "sed -i '/--dport 1884 -j DNAT/d' /etc/firewall.user\n"
+    "sed -i '/respark-agent/d' /etc/crontabs/root\n"
+    "rm -f /usr/sbin/respark-agent\n"
+    "rm -rf /etc/respark\n"
+    "echo UNINSTALL-DONE\n"
+)
 
 
 def hashpw(pw: str) -> str:
@@ -887,6 +897,28 @@ def rollback(body: Sn, request: Request):
     return {"ok": True}
 
 
+@app.post("/api/uninstall")
+def uninstall(body: Sn, request: Request):
+    u = require_user(request)
+    with db() as c:
+        d = c.execute("SELECT * FROM devices WHERE sn=?", (body.sn.strip(),)).fetchone()
+        if not d or d["user_id"] != u["id"]:
+            raise HTTPException(404, "device not yours")
+        if d["migrated"]:
+            raise HTTPException(403, "switch back to the vendor cloud first")
+        if not d["agent_token"]:
+            # never bootstrapped — nothing on the gateway to remove
+            c.execute("DELETE FROM history WHERE sn=?", (d["sn"],))
+            c.execute("UPDATE devices SET user_id=NULL, gateway_ip=NULL WHERE sn=?",
+                      (d["sn"],))
+            return {"ok": True, "note": "released"}
+        c.execute(
+            "INSERT INTO tasks(sn,script,created) VALUES(?,?,?)",
+            (d["sn"], UNINSTALL_TMPL, time.time()),
+        )
+    return {"ok": True}
+
+
 @app.get("/api/devices")
 def devices(request: Request):
     u = require_user(request)
@@ -1044,6 +1076,15 @@ async def agent_ack(sn: str, token: str, request: Request):
         elif rolled_back:
             c.execute(
                 "UPDATE devices SET last_result=?, migrated=0 WHERE sn=?", (out, sn)
+            )
+        elif "UNINSTALL-DONE" in out:
+            # device leaves the account and its energy profile goes with it —
+            # a next owner must not inherit the previous one's history
+            c.execute("DELETE FROM history WHERE sn=?", (sn,))
+            c.execute(
+                "UPDATE devices SET user_id=NULL, last_result=?, agent_token=NULL, "
+                "gateway_ip=NULL, migrated=0 WHERE sn=?",
+                (out, sn),
             )
         else:
             c.execute("UPDATE devices SET last_result=? WHERE sn=?", (out, sn))

@@ -510,11 +510,14 @@ async function afterLogin(){
     $('actions').innerHTML = '';
     d.devices.filter(x=>!x.migrated).forEach(dv=>{
       $('actions').innerHTML += `<button onclick="migrate('${dv.sn}')">Migrate to ReSpark Cloud</button>`;
-      $('actions').innerHTML += `<p class="small">Not set up yet? <a href="/start?sn=${dv.sn}" style="color:var(--acc3,#34d399)">Connect your gateway</a> — one terminal command, then come back and press Migrate.</p>`; });
+      $('actions').innerHTML += `<p class="small">Not set up yet? <a href="/start?sn=${dv.sn}" style="color:var(--acc3,#34d399)">Connect your gateway</a> — one terminal command, then come back and press Migrate.</p>`;
+      $('actions').innerHTML += `<button class="sec" onclick="uninstall('${dv.sn}')">Remove ReSpark from this gateway</button>`;
+      $('actions').innerHTML += `<p class="small">Leaving for good? Removes every ReSpark file from the gateway and releases the battery. Leave the cloud first.</p>`; });
     if(allMig){
       allMigFlag = true;
       renderSub();
       d.devices.forEach(dv=>{ $('actions').innerHTML += `<button class="sec" onclick="rollback('${dv.sn}')">Return to vendor cloud</button>`; });
+      $('actions').innerHTML += `<button class="sec" disabled title="Return to the vendor cloud first">Remove ReSpark from this gateway</button>`;
       rail(4);
       $('gearwrap').classList.remove('hidden');
       showView('dash');
@@ -1080,6 +1083,27 @@ async function rollback(sn){
   busy(1); try{ await api('/api/rollback',{sn}); }catch(e){ say(e.message); busy(0); return; }
   say('Rollback queued, processing…');
   watchTerminal(sn, false);
+}
+async function uninstall(sn){
+  if(!confirm('Remove ReSpark from this gateway?\n\nDeletes ReSpark\'s files on the gateway and releases the battery. The vendor cloud is offline, so the battery will have no cloud service until it is set up again. You can re-add it any time with the setup wizard.')) return;
+  busy(1); try{ await api('/api/uninstall',{sn}); }catch(e){ say(e.message); busy(0); return; }
+  say('Removal queued — the gateway cleans itself up within ~1 minute.');
+  const t0 = Date.now();
+  if(watchTimer) clearInterval(watchTimer);
+  const check = async () => {
+    if(Date.now() - t0 > 300000){ clearInterval(watchTimer); busy(0);
+      say('Timeout: gateway not responding — check its power and retry'); return; }
+    try{
+      const d = await api('/api/devices', null, 'GET');
+      if(!d.devices.find(x=>x.sn===sn)){
+        clearInterval(watchTimer); busy(0);
+        if(teleTimer){ clearInterval(teleTimer); teleTimer=null; $('telebox').classList.add('hidden'); }
+        afterLogin();
+        say('ReSpark removed — this gateway is back to factory state.', 1);
+      }
+    }catch(e){}
+  };
+  watchTimer = setInterval(check, 4000);
 }
 function buildPin(){
   const box = $('pin');
