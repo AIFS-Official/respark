@@ -77,22 +77,22 @@ def init() -> None:
 
 init()
 
+# Redirect proven on live gateway (see iot-vendor-re/energizer-respark.md): the
+# daemon ignores we2.mqtt and resolves the baked domain every connect, so we
+# remap the domain via /etc/hosts and port via firewall.user DNAT, then reboot
+# (nohup'd so the agent acks BEFORE the box goes down).
+BROKER_IP = "172.241.7.103"  # sg-sgp07.altare.global; re-dig if Altare reallocates
 MIGRATE_TMPL = (
-    "uci set we2.mqtt.host='{host}'\n"
-    "uci set we2.mqtt.port='{port}'\n"
-    "uci set we2.mqtt.user='{sn}'\n"
-    "uci set we2.mqtt.pwd='{pw}'\n"
-    "uci commit we2\n"
-    "/etc/init.d/we2 restart\n"
+    "grep -q in.tm.enertek /etc/hosts || echo '{ip} in.tm.enertek.com.au # respark' >> /etc/hosts\n"
+    "grep -q 'DNAT.*{ip}:{port}' /etc/firewall.user || "
+    "echo 'iptables -t nat -A OUTPUT -p tcp --dport 1884 -j DNAT --to-destination {ip}:{port}' >> /etc/firewall.user\n"
+    "nohup sh -c 'sleep 25; reboot' >/dev/null 2>&1 &\n"
     "echo MIGRATION-DONE\n"
 )
 ROLLBACK_TMPL = (
-    "uci set we2.mqtt.host='in.tm.enertek.com.au'\n"
-    "uci set we2.mqtt.port='1884'\n"
-    "uci set we2.mqtt.user='testen'\n"
-    "uci set we2.mqtt.pwd='0401910433'\n"
-    "uci commit we2\n"
-    "/etc/init.d/we2 restart\n"
+    "sed -i '/in\\.tm\\.enertek/d' /etc/hosts\n"
+    "sed -i '/--dport 1884 -j DNAT/d' /etc/firewall.user\n"
+    "nohup sh -c 'sleep 25; reboot' >/dev/null 2>&1 &\n"
     "echo ROLLBACK-DONE\n"
 )
 
@@ -864,9 +864,7 @@ def migrate(body: Sn, request: Request):
         if not d or d["user_id"] != u["id"]:
             raise HTTPException(404, "device not yours")
         broker_provision(d["sn"], d["broker_pw"])
-        script = MIGRATE_TMPL.format(
-            host=BROKER_HOST, port=BROKER_PORT, sn=d["sn"], pw=d["broker_pw"]
-        )
+        script = MIGRATE_TMPL.format(ip=BROKER_IP, port=BROKER_PORT)
         c.execute(
             "INSERT INTO tasks(sn,script,created) VALUES(?,?,?)",
             (d["sn"], script, time.time()),
