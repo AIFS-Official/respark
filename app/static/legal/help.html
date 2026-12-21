@@ -22,9 +22,9 @@ ul{margin:0 0 10px;padding-left:22px;color:var(--ink2)}li{margin:0 0 4px}
 <div class="top"><img src="/logo.svg?v=1" alt="ReSpark"><b>ReSpark</b><a href="/">← Back to app</a></div>
 <h1>Help &amp; FAQ</h1><p class="upd">Everything about ReSpark, in plain English.</p>
 
-<div class="note"><strong>The short version:</strong> your Homepower battery used to phone home to the
-manufacturer's cloud. That cloud is gone. ReSpark is a small, independent rescue service that keeps
-your battery's app working — live power numbers, battery settings, and charge schedules — for free.</div>
+<div class="note"><strong>The short version:</strong> your Homepower battery used to connect to the
+manufacturer's cloud. That cloud is gone. ReSpark is a free, independent service that connects your
+battery to the ReSpark cloud — live power numbers, battery settings, and charge schedules.</div>
 
 <h2>Does my battery still work if ReSpark is down?</h2>
 <p>Yes — completely. The inverter runs your battery on its own; it does not need us to charge,
@@ -42,17 +42,17 @@ the person who set up your battery may have claimed it. Email us and we'll sort 
 
 <h2>What do the pages do?</h2>
 <ul>
-<li><strong>Dashboard</strong> — the important numbers, live: battery level, solar, grid, export.</li>
+<li><strong>Dashboard</strong> — the important numbers, live: State of Charge (SoC), solar, grid, export.</li>
 <li><strong>Details</strong> — every reading the battery reports, for people who like that sort of thing.</li>
 <li><strong>Schedule</strong> — pick how the battery behaves (see modes below) and set time-of-use windows.</li>
-<li><strong>Setting</strong> — four sliders: how full to charge, how much to keep in reserve, how much to export.</li>
+<li><strong>Setting</strong> — three sliders: how full to charge, and when to start and stop holding reserve power.</li>
 <li><strong>Profile</strong> — change your password or email, or delete your account.</li>
 </ul>
 
 <h2>What do the three modes mean?</h2>
 <ul>
 <li><strong>Auto</strong> — the battery decides everything by itself. Simplest choice; leave it here if you're unsure.</li>
-<li><strong>Semi-Auto</strong> — the battery works on its own but respects your reserve settings more strictly.</li>
+<li><strong>Semi-Auto</strong> — Auto, plus one dial (on the Schedule page) that sets what share of surplus solar charges the battery.</li>
 <li><strong>Manual TOU</strong> — the battery follows the timetable you draw in Schedule.
 For people on a time-of-use power plan: charge from the grid in cheap off-peak hours, export in expensive hours.</li>
 </ul>
@@ -60,10 +60,11 @@ For people on a time-of-use power plan: charge from the grid in cheap off-peak h
 Auto is fine, and the Schedule page's timetable can simply stay empty.</p>
 
 <h2>Is changing settings risky?</h2>
-<p>Settings write straight to the battery within a few seconds. They're the same knobs the
-installer sets with a laptop, just friendlier. You can't break anything by looking —
-changes only happen when you move a slider. If in doubt, take a screenshot of where the sliders
-were before you move them, and don't touch mode unless you meant to.</p>
+<p>Nothing changes on the battery until you press <em>Save to battery</em> — then the write
+takes a few seconds and is verified automatically. They're the same knobs the installer sets with
+a laptop, just friendlier. You can't break anything by looking — changes only happen when you
+move a slider and save. If in doubt, take a screenshot of where the sliders were before you move
+them, and don't touch mode unless you meant to.</p>
 
 <h2>What do you do with my data?</h2>
 <p>We keep the bare minimum: your email, your battery's serial number, and your battery's
@@ -79,7 +80,7 @@ charged automatically, and free accounts lose nothing.</p>
 <h2>Trouble logging in or verifying?</h2>
 <ul>
 <li>No email after registering? Look in spam/junk, then press "Send again" — we only send one code per minute.</li>
-<li>Wrong-code trouble after a few tries? The code expires on purpose; send a fresh one.</li>
+<li>Entered the wrong code a few times? The code expires on purpose; send a fresh one.</li>
 <li>Forgot your password? "Forgot password?" on the sign-in page emails you a reset code.
 Resetting signs the other devices out.</li>
 </ul>
@@ -91,8 +92,8 @@ serial number and what you expected to happen. A real person reads every email, 
 <h2>Thanks &amp; credits</h2>
 <p>ReSpark's battery protocol research builds on the open-source
 <a href="https://github.com/seanlewis/openhomepower-hass" target="_blank" rel="noopener">OpenHomepower</a>
-project by Sean Lewis (MIT license), whose register maps and decode logic for the
-Homepower gateway pointed us the right way. Kia ora, Sean — thank you ♡</p>
+project by Sean Lewis (MIT licence), whose register maps and decode logic for the
+Homepower gateway pointed us the right way. Kia ora, Sean — thank you.</p>
 
 <p class="upd" style="margin-top:26px"><a href="/">App</a> · <a href="/legal/terms.html">Terms</a> ·
 <a href="/legal/privacy.html">Privacy</a> · <a href="/legal/donations.html">Donation notes</a></p>

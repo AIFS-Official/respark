@@ -293,7 +293,7 @@ footer a{color:var(--ink3)}
 
 <div class="card hidden" id="claimbox">
   <h2>Add device</h2>
-  <p class="sub">The serial is printed on the bottom of the Gateway case (8–16 digits).</p>
+  <p class="sub">The serial number is printed on the bottom of the gateway case (8–16 digits).</p>
   <div class="row">
     <input id="sn" inputmode="numeric" placeholder="e.g. 2009xxxxxx" style="margin-top:10px">
     <button style="width:auto;margin-top:10px" onclick="claim()">Bind</button>
@@ -330,7 +330,7 @@ footer a{color:var(--ink3)}
       <div class="srow"><span class="k">Battery Power</span><span class="v" id="k_batt">--</span></div>
       <div class="srow"><span class="k">Grid</span><span class="v" id="k_grid">--</span></div>
       <div class="srow"><span class="k">Backup Circuit Load</span><span class="v" id="k_backup">--</span></div>
-      <div class="srow"><span class="k">Today solar / sold (kWh)</span><span class="v dim" id="k_day">--</span></div>
+      <div class="srow"><span class="k">Today: solar / export (kWh)</span><span class="v dim" id="k_day">--</span></div>
     </div>
   </div>
 </div>
@@ -340,7 +340,7 @@ footer a{color:var(--ink3)}
 </div>
 <div class="card hidden" id="subbox">
   <h2>Support this project</h2>
-  <p class="sub">The service runs free; servers and mail are paid out of pocket. If it helps you, a one-off support is appreciated.</p>
+  <p class="sub">The service is free; servers and email are paid for out of pocket. If it helps, a one-off donation is appreciated.</p>
   <div id="subbtns"></div>
 </div>
 
@@ -382,7 +382,7 @@ footer a{color:var(--ink3)}
 
   <div class="ctrl" style="border-color:#7F1D1D">
     <div class="hd"><b style="color:#F87171">Danger Zone</b></div>
-    <p class="sub" style="margin:0 0 8px">Deleting your account removes it forever and unbinds your devices — the battery stays on ReSpark and can be re-bound by any account later.</p>
+    <p class="sub" style="margin:0 0 8px">Deleting your account permanently unbinds your devices. The gateway stays migrated to ReSpark and can be bound to another account later.</p>
     <input type="password" id="del_pw" placeholder="Confirm with your password" autocomplete="current-password">
     <button id="delBtn" style="margin-top:10px;background:#7F1D1D;border:1px solid #B91C1C;color:#FECACA" class="primary" onclick="pfDel()">Delete account</button>
     <p class="muted" id="delMsg" style="margin:8px 0 0"></p>
@@ -396,7 +396,7 @@ footer a{color:var(--ink3)}
   </div>
   <div class="seg" id="planModeSeg" style="margin:10px 0 4px"></div>
   <div class="ctrl" id="planExcess" style="display:none">
-    <div class="hd"><b>Excess solar to charge</b><span class="badge"><span id="exVal">--</span>%</span></div>
+    <div class="hd"><b>Surplus solar share</b><span class="badge"><span id="exVal">--</span>%</span></div>
     <p class="sub" style="margin:0 0 8px">Semi-Auto's only dial: what share of surplus solar charges the battery — the rest is exported to the grid.</p>
     <div class="rswrap" id="exWrap" style="--p:100%"><div class="rsui"><div class="rstrack"><div class="rsfill"></div><div class="rsthumb"></div></div></div>
     <input class="rng rsi" id="exSlider" type="range" min="0" max="100" value="100"
@@ -408,7 +408,7 @@ footer a{color:var(--ink3)}
     <div id="planForm" style="margin-top:10px"></div>
     <p class="muted" id="planErr" style="margin:10px 0 0;color:#F87171"></p>
     <button class="primary" style="margin-top:14px;width:100%" onclick="planSave()">Save Schedule</button>
-    <p class="muted" id="planMsg" style="margin:10px 0 0">Saving replaces the whole schedule on the battery, and verifies by read-back.</p>
+    <p class="muted" id="planMsg" style="margin:10px 0 0">Saving replaces the whole schedule on the battery, then checks it was saved correctly.</p>
   </div>
 </div>
 <div id="lockveil"><div class="lockbox"><div class="lockspin"></div><div id="lockMsg">Writing to battery…</div></div></div>
@@ -510,15 +510,15 @@ async function afterLogin(){
     $('actions').innerHTML = '';
     d.devices.filter(x=>!x.migrated).forEach(dv=>{
       $('actions').innerHTML += `<button onclick="migrate('${dv.sn}')">Migrate to ReSpark Cloud</button>`;
-      $('actions').innerHTML += `<p class="small">Not set up yet? <a href="/start?sn=${dv.sn}" style="color:var(--acc3,#34d399)">Connect your gateway</a> — one terminal command; the switch to ReSpark happens automatically.</p>`;
+      $('actions').innerHTML += `<p class="small">Not set up yet? <a href="/start?sn=${dv.sn}" style="color:var(--acc3,#34d399)">Connect your gateway</a> — one terminal command; migration to ReSpark happens automatically.</p>`;
       $('actions').innerHTML += `<button class="sec" onclick="uninstall('${dv.sn}')">Remove ReSpark from this gateway</button>`;
-      $('actions').innerHTML += `<p class="small">Leaving for good? Removes every ReSpark file from the gateway and releases the battery. Leave the cloud first.</p>`; });
+      $('actions').innerHTML += `<p class="small">Leaving for good? Removes every ReSpark file from the gateway and releases the battery. Migrate back to the vendor cloud first.</p>`; });
     if(allMig){
       allMigFlag = true;
       renderSub();
-      d.devices.forEach(dv=>{ $('actions').innerHTML += `<button class="sec" onclick="rollback('${dv.sn}')">Return to vendor cloud</button>`; });
+      d.devices.forEach(dv=>{ $('actions').innerHTML += `<button class="sec" onclick="rollback('${dv.sn}')">Migrate back to vendor cloud</button>`; });
       $('actions').innerHTML += `<button class="sec" disabled title="Return to the vendor cloud first">Remove ReSpark from this gateway</button>`;
-      $('actions').innerHTML += `<p class="small">Leaving for good? Return to the vendor cloud first — then this button erases every ReSpark file from the gateway.</p>`;
+      $('actions').innerHTML += `<p class="small">Leaving for good? Migrate back to the vendor cloud first — then this button erases every ReSpark file from the gateway.</p>`;
       rail(4);
       $('gearwrap').classList.remove('hidden');
       showView('dash');
@@ -594,7 +594,7 @@ function histRender(){
   if(d.first_ts){
     const hrs = Math.max(0,(Date.now()/1000 - d.first_ts)/3600);
     const need = _hist.range==='24h' ? 24 : parseInt(_hist.range);
-    if(hrs < need) $('h_note').textContent = `collecting… ${hrs.toFixed(0)}h of data so far`;
+    if(hrs < need) $('h_note').textContent = `Collecting data… ${hrs.toFixed(0)}h so far`;
   }
 }
 
@@ -778,7 +778,7 @@ async function planExcessCommit(v){
   try{
     const r = await api('/api/control', {sn:lastSn, key:'excess', value:+v});
     if(r.ok){ _planExcessCur = +v; await veilResult('Applied and verified ✓', true); }
-    else { planFillExcess(); await veilResult(`Write not confirmed — expected ${r.expected}, battery said ${r.actual===null?'nothing':r.actual}`, false); }
+    else { planFillExcess(); await veilResult(`Write not confirmed — expected ${r.expected}, received ${r.actual===null?'nothing':r.actual} from the battery`, false); }
   }catch(e){ planFillExcess(); await veilResult('Write failed: ' + (e.message||e), false); }
   finally{ uiUnlock(); }
 }
@@ -939,7 +939,7 @@ async function saveCtrl(key, value){
   try{
     const r = await api('/api/control', {sn:lastSn, key, value});
     if(!r.ok) delete _localHold[key];   // battery disagreed — show truth
-    await veilResult(r.ok ? 'Applied and verified ✓' : `Write not confirmed — expected ${r.expected}, battery said ${r.actual===null?'nothing':r.actual}`, r.ok);
+    await veilResult(r.ok ? 'Applied and verified ✓' : `Write not confirmed — expected ${r.expected}, received ${r.actual===null?'nothing':r.actual} from the battery`, r.ok);
   }catch(e){ delete _localHold[key]; await veilResult('Write failed: ' + (e.message||e), false); }
   finally{ uiUnlock(); }
 }

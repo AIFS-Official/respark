@@ -648,9 +648,9 @@ def verify_link(code: str, request: Request):
             if row and row["vcode"] and row["vcode"].lower() == code.strip().lower():
                 c.execute("UPDATE users SET verified=1, vcode=NULL WHERE id=?", (u["id"],))
                 return HTMLResponse("<body style='background:#0B0F14;color:#E8EEF4;font-family:sans-serif;text-align:center;padding-top:80px'><h2>✓ Email verified</h2><p>Close this tab and return to the ReSpark app.</p></body>")
-            raise HTTPException(400, "code is invalid or already used; you can resend from the app.")
+            raise HTTPException(400, "Code is invalid or already used; you can resend from the app.")
         # anonymous: show a minimal page that stores nothing and bounces to app
-        return HTMLResponse(f"<body style='background:#0B0F14;color:#E8EEF4;font-family:sans-serif;text-align:center;padding-top:80px'><h2>Please sign in first</h2><p>Signing in completes verification automatically (code {code}）</p><p><a style='color:#34d399' href='/'>Back to ReSpark</a></p></body>")
+        return HTMLResponse(f"<body style='background:#0B0F14;color:#E8EEF4;font-family:sans-serif;text-align:center;padding-top:80px'><h2>Please sign in first</h2><p>Signing in completes verification automatically (code {code})</p><p><a style='color:#34d399' href='/'>Back to ReSpark</a></p></body>")
 
 
 class Cred(BaseModel):
