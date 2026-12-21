@@ -13,6 +13,8 @@ import sqlite3
 import struct
 import subprocess
 import time
+from datetime import datetime, timedelta, time as dtime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -71,6 +73,13 @@ def init() -> None:
 
         try:
             c.execute("ALTER TABLE devices ADD COLUMN gateway_ip TEXT")
+        except sqlite3.OperationalError:
+            pass  # column already present
+
+        try:
+            # battery-local day boundary (owner decision 12-21): device daily counters
+            # reset at the battery's own local midnight (verified live 11:00 UTC = NZDT 00:00).
+            c.execute("ALTER TABLE devices ADD COLUMN tz TEXT DEFAULT 'Pacific/住家'")
         except sqlite3.OperationalError:
             pass  # column already present
 
@@ -969,6 +978,10 @@ def history(request: Request, sn: str, rng: str = "24h", off: float = 0):
             "SELECT ts, pv, exp, imp FROM history WHERE sn=? AND ts>=? ORDER BY ts",
             (sn, now - span - 86400)).fetchall()
         first = c.execute("SELECT MIN(ts) FROM history WHERE sn=?", (sn,)).fetchone()[0]
+        try:
+            dev_tz = c.execute("SELECT tz FROM devices WHERE sn=?", (sn,)).fetchone()["tz"]
+        except (sqlite3.OperationalError, KeyError):
+            dev_tz = None
     if not rows:
         return {"buckets": [], "totals": {"pv": 0, "imp": 0, "exp": 0}, "first_ts": None}
 
@@ -989,23 +1002,60 @@ def history(request: Request, sn: str, rng: str = "24h", off: float = 0):
             deltas.append((r["ts"], d["pv"], d["imp"], d["exp"]))
         prev = r
 
-    hour_off = int(max(-14.0, min(14.0, float(off))) * 3600)  # clamp: sane timezone, no gmtime blowups
-    if rng == "24h":
-        nb, step, fmt = 24, 3600, "hour"
-    else:
-        nb, step, fmt = int(rng[:-1]), 86400, "day"
-    start = (int(now) - hour_off) // step * step + hour_off - (nb - 1) * step
+    # Battery-local bucketing (owner decision 12-21): the device's daily counters reset at
+    # the battery's own local midnight (verified live), so cut days there — not in the
+    # viewer's timezone. Falls back to the legacy fixed `off` for devices without a tz.
+    windows = None
+    if dev_tz:
+        try:
+            tz = ZoneInfo(dev_tz)
+            if rng == "24h":
+                h0 = int(now) - int(now) % 3600
+                windows = []
+                for i in range(24):
+                    t0 = h0 - (23 - i) * 3600
+                    t1 = t0 + 3600 if i < 23 else now + 1
+                    label = datetime.fromtimestamp(t0, tz).strftime("%H:00")
+                    windows.append((t0, t1, label))
+            else:
+                nb = int(rng[:-1])
+                today = datetime.now(tz).date()
+                mids = [datetime.combine(today - timedelta(days=k), dtime.min, tzinfo=tz).timestamp()
+                        for k in range(nb - 1, -1, -1)]
+                windows = []
+                for i in range(nb):
+                    t0 = mids[i]
+                    t1 = mids[i + 1] if i + 1 < nb else now + 1
+                    dt = datetime.fromtimestamp(t0, tz)
+                    windows.append((t0, t1, f"{dt.month}/{dt.day}"))
+        except Exception:
+            windows = None
     buckets = []
-    for i in range(nb):
-        t0 = start + i * step
-        pv = imp = exp = 0.0
-        for ts, dp, di, de in deltas:
-            if t0 <= ts < t0 + step:
-                pv += dp or 0; imp += di or 0; exp += de or 0
-        lt = time.gmtime(t0 + hour_off)
-        label = (f"{lt.tm_hour:02d}:00" if fmt == "hour" else f"{lt.tm_mon}/{lt.tm_mday}")
-        buckets.append({"t": t0, "label": label,
-                        "pv": round(pv, 2), "imp": round(imp, 2), "exp": round(exp, 2)})
+    if windows:
+        for t0, t1, label in windows:
+            pv = imp = exp = 0.0
+            for ts, dp, di, de in deltas:
+                if t0 <= ts < t1:
+                    pv += dp or 0; imp += di or 0; exp += de or 0
+            buckets.append({"t": t0, "label": label,
+                            "pv": round(pv, 2), "imp": round(imp, 2), "exp": round(exp, 2)})
+    else:
+        hour_off = int(max(-14.0, min(14.0, float(off))) * 3600)  # clamp: sane timezone, no gmtime blowups
+        if rng == "24h":
+            nb, step, fmt = 24, 3600, "hour"
+        else:
+            nb, step, fmt = int(rng[:-1]), 86400, "day"
+        start = (int(now) - hour_off) // step * step + hour_off - (nb - 1) * step
+        for i in range(nb):
+            t0 = start + i * step
+            pv = imp = exp = 0.0
+            for ts, dp, di, de in deltas:
+                if t0 <= ts < t0 + step:
+                    pv += dp or 0; imp += di or 0; exp += de or 0
+            lt = time.gmtime(t0 + hour_off)
+            label = (f"{lt.tm_hour:02d}:00" if fmt == "hour" else f"{lt.tm_mon}/{lt.tm_mday}")
+            buckets.append({"t": t0, "label": label,
+                            "pv": round(pv, 2), "imp": round(imp, 2), "exp": round(exp, 2)})
     tot = {k: round(sum(b[k] for b in buckets), 2) for k in ("pv", "imp", "exp")}
     return {"buckets": buckets, "totals": tot, "first_ts": first}
 
