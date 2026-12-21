@@ -626,9 +626,9 @@ def verify(body: VCode, request: Request):
             bad = (u["vbad"] if "vbad" in u.keys() and u["vbad"] else 0) + 1
             if bad >= 6:
                 c.execute("UPDATE users SET vcode=NULL, vbad=0 WHERE id=?", (u["id"],))
-                raise HTTPException(400, "Too many wrong tries — this code expired, send a new one")
+                raise HTTPException(400, "Too many wrong tries — this code has expired, send a new one")
             c.execute("UPDATE users SET vbad=? WHERE id=?", (bad, u["id"]))
-            raise HTTPException(400, "Wrong code — use the latest one from your email.")
+            raise HTTPException(400, "Wrong code — use the latest one from your email")
         c.execute("UPDATE users SET verified=1, vcode=NULL, vbad=0 WHERE id=?", (u["id"],))
     return {"ok": True}
 
@@ -648,7 +648,7 @@ def verify_link(code: str, request: Request):
             if row and row["vcode"] and row["vcode"].lower() == code.strip().lower():
                 c.execute("UPDATE users SET verified=1, vcode=NULL WHERE id=?", (u["id"],))
                 return HTMLResponse("<body style='background:#0B0F14;color:#E8EEF4;font-family:sans-serif;text-align:center;padding-top:80px'><h2>✓ Email verified</h2><p>Close this tab and return to the ReSpark app.</p></body>")
-            raise HTTPException(400, "Code is invalid or already used; you can resend from the app.")
+            raise HTTPException(400, "This code is invalid or already used; request a new one in the app")
         # anonymous: show a minimal page that stores nothing and bounces to app
         return HTMLResponse(f"<body style='background:#0B0F14;color:#E8EEF4;font-family:sans-serif;text-align:center;padding-top:80px'><h2>Please sign in first</h2><p>Signing in completes verification automatically (code {code})</p><p><a style='color:#34d399' href='/'>Back to ReSpark</a></p></body>")
 
@@ -813,7 +813,7 @@ def profile_email_confirm(body: EmailChangeConfirm, request: Request):
         if not row["vcode"] or not row["vemail"]:
             raise HTTPException(400, "No email change in progress — start a new one")
         if row["vcode"].lower() != body.code.strip().lower():
-            raise HTTPException(400, "Wrong code — use the latest one from your email.")
+            raise HTTPException(400, "Wrong code — use the latest one from your email")
         c.execute("UPDATE users SET email=?, verified=1, vcode=NULL, vemail=NULL WHERE id=?",
                   (row["vemail"], u["id"]))
     return {"ok": True, "email": row["vemail"]}

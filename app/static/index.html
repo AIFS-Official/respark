@@ -254,19 +254,19 @@ footer a{color:var(--ink3)}
 </header>
 
 <div class="rail hidden" id="rail">
-  <div class="stp" id="s1"><span class="num">1</span><span class="lbl">Verify Email</span></div><span class="conn" id="c1"></span>
-  <div class="stp" id="s2"><span class="num">2</span><span class="lbl">Bind Battery</span></div><span class="conn" id="c2"></span>
-  <div class="stp" id="s3"><span class="num">3</span><span class="lbl">Cloud Migration</span></div>
+  <div class="stp" id="s1"><span class="num">1</span><span class="lbl">Verify email</span></div><span class="conn" id="c1"></span>
+  <div class="stp" id="s2"><span class="num">2</span><span class="lbl">Add battery</span></div><span class="conn" id="c2"></span>
+  <div class="stp" id="s3"><span class="num">3</span><span class="lbl">Cloud migration</span></div>
 </div>
 
 <div class="card" id="auth">
-  <h2>Rescue your Homepower battery</h2>
-  <p class="sub">The original cloud is gone — ReSpark brings your battery back online: live solar &amp; battery numbers, settings, schedules. Free, no subscription, no auto-charges.</p>
+  <h2>Give your Homepower battery a new cloud</h2>
+  <p class="sub">The original cloud is gone — ReSpark connects your battery to a new cloud service: live solar &amp; battery numbers, settings, schedules. Free, no subscription, no automatic charges.</p>
   <form id="authform" action="/api/login" method="post" onsubmit="return authSubmit(event)">
   <label>Email</label>
   <input id="email" name="username" type="email" placeholder="you@example.com" autocomplete="username">
   <label>Password</label>
-  <input id="pw" name="password" type="password" placeholder="min 8 chars" autocomplete="current-password">
+  <input id="pw" name="password" type="password" placeholder="At least 8 characters" autocomplete="current-password">
   <button type="submit" class="sec">Sign in</button>
   <button type="button" onclick="reg()">Create account</button>
   <button type="button" class="txt" style="margin-top:4px" onclick="forgotStart()">Forgot password?</button>
@@ -274,18 +274,18 @@ footer a{color:var(--ink3)}
   <div id="forgotbox" style="display:none">
     <p class="sub" id="fbHint" style="margin:8px 0 4px">We'll email you a 6-digit reset code.</p>
     <input id="fb_code" placeholder="6-digit code" inputmode="numeric" maxlength="6" style="margin-bottom:10px">
-    <input id="fb_pw" type="password" placeholder="New password (8+ chars)" autocomplete="new-password" style="margin-bottom:10px">
+    <input id="fb_pw" type="password" placeholder="New password (at least 8 characters)" autocomplete="new-password" style="margin-bottom:10px">
     <input id="fb_pw2" type="password" placeholder="Repeat new password" autocomplete="new-password" style="margin-bottom:12px">
     <button class="primary" onclick="forgotConfirm()">Set new password</button>
   </div>
   <div id="msg"></div>
-  <p class="sub" style="margin:12px 0 0">New here? <a href="/legal/help">Help &amp; FAQ</a> — how it works in plain English.</p>
+  <p class="sub" style="margin:12px 0 0">New here? <a href="/legal/help">Help &amp; FAQ</a> — how it works.</p>
   <p class="sub" style="margin:6px 0 0">By registering you agree to the <a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <a href="/legal/donations">Donation notes</a>. Not affiliated with Energizer / Homepower.</p>
 </div>
 
 <div class="card hidden" id="vbox">
-  <h2>Verify Email</h2>
-  <p class="sub">Verification email sent to <strong id="vmail" style="word-break:break-all;color:var(--ink)"></strong>, enter the 6-digit code from the email.</p>
+  <h2>Verify email</h2>
+  <p class="sub">Verification email sent to <strong id="vmail" style="word-break:break-all;color:var(--ink)"></strong>. Enter the 6-digit code from that email.</p>
   <div class="pin" id="pin"></div>
   <button id="vbtn" onclick="enterV()" disabled>Confirm</button>
   <button class="txt" id="resendbtn" onclick="resendV()">Resend verification code</button>
@@ -336,7 +336,7 @@ footer a{color:var(--ink3)}
 </div>
 
 <div class="card hidden" id="detailsbox"><h2>Details</h2>
-  <table class="tele"><tbody id="telebody"><tr><td class="small">Waiting for data — the battery reports automatically each cycle.</td></tr></tbody></table>
+  <table class="tele"><tbody id="telebody"><tr><td class="small">Waiting for data — the battery sends updates automatically.</td></tr></tbody></table>
 </div>
 <div class="card hidden" id="subbox">
   <h2>Support this project</h2>
@@ -364,7 +364,7 @@ footer a{color:var(--ink3)}
 
   <div class="ctrl"><div class="hd"><b>Change Password</b></div>
     <input type="password" id="pw_cur" placeholder="Current password" autocomplete="current-password">
-    <input type="password" id="pw_new" placeholder="New password (8+ chars)" autocomplete="new-password" style="margin-top:8px">
+    <input type="password" id="pw_new" placeholder="New password (at least 8 characters)" autocomplete="new-password" style="margin-top:8px">
     <input type="password" id="pw_new2" placeholder="Repeat new password" autocomplete="new-password" style="margin-top:8px">
     <button class="primary" style="margin-top:10px" onclick="pfPw()">Update password</button>
     <p class="muted" id="pwMsg" style="margin:8px 0 0"></p>
@@ -391,27 +391,27 @@ footer a{color:var(--ink3)}
 <div class="card hidden" id="planbox">
   <h2>Schedule</h2>
   <div class="row" style="justify-content:space-between;align-items:center;margin:12px 0 2px">
-    <div><b>Operating Mode</b><p class="sub" style="margin:2px 0 0">Auto / Semi-Auto suit flat tariffs — no schedule needed. Manual TOU runs the time slots below.</p></div>
+    <div><b>Operating Mode</b><p class="sub" style="margin:2px 0 0">Auto and Semi-Auto suit flat tariffs — no schedule needed. Manual TOU uses the time slots below.</p></div>
     <span class="badge" id="planModeBadge">--</span>
   </div>
   <div class="seg" id="planModeSeg" style="margin:10px 0 4px"></div>
   <div class="ctrl" id="planExcess" style="display:none">
     <div class="hd"><b>Surplus solar share</b><span class="badge"><span id="exVal">--</span>%</span></div>
-    <p class="sub" style="margin:0 0 8px">Semi-Auto's only dial: what share of surplus solar charges the battery — the rest is exported to the grid.</p>
+    <p class="sub" style="margin:0 0 8px">In Semi-Auto, set what share of surplus solar charges the battery. The rest is exported to the grid.</p>
     <div class="rswrap" id="exWrap" style="--p:100%"><div class="rsui"><div class="rstrack"><div class="rsfill"></div><div class="rsthumb"></div></div></div>
     <input class="rng rsi" id="exSlider" type="range" min="0" max="100" value="100"
       oninput="planExcessInput(this.value)" onchange="planExcessCommit(this.value)">
     </div>
   </div>
   <div id="planEdit" style="display:none">
-    <p class="sub" style="margin:12px 0 2px">Each type runs up to two windows a day. Pick the days a window applies to — the usual "charge 02:00–05:00 every day" is one window, seven ticks.</p>
+    <p class="sub" style="margin:12px 0 2px">Each schedule type allows up to two time windows a day. Choose which days each window applies to — for example, "charge 02:00–05:00 every day" is one window with all seven days selected.</p>
     <div id="planForm" style="margin-top:10px"></div>
     <p class="muted" id="planErr" style="margin:10px 0 0;color:#F87171"></p>
     <button class="primary" style="margin-top:14px;width:100%" onclick="planSave()">Save Schedule</button>
     <p class="muted" id="planMsg" style="margin:10px 0 0">Saving replaces the whole schedule on the battery, then checks it was saved correctly.</p>
   </div>
 </div>
-<div id="lockveil"><div class="lockbox"><div class="lockspin"></div><div id="lockMsg">Writing to battery…</div></div></div>
+<div id="lockveil"><div class="lockbox"><div class="lockspin"></div><div id="lockMsg">Saving to the battery…</div></div></div>
 <footer>
   <a href="/legal/help">Help</a> · <a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <a href="/legal/donations">Donation notes</a> · support@respark.cc
 </footer>
@@ -456,7 +456,7 @@ async function forgotStart(){
   try{
     await api('/api/forgot-send', {email:em});
     $('forgotbox').style.display='block';
-    $('fbHint').textContent = 'If that email is registered, a reset code is on its way. Enter it below with your new password.';
+    $('fbHint').textContent = 'If that email address is registered, we\'ll send a reset code. Enter it below with your new password.';
   }catch(e){ say(e.message); }
 }
 async function forgotConfirm(){
@@ -509,16 +509,16 @@ async function afterLogin(){
     }).join('') || '<p class="small">No devices bound yet.</p>';
     $('actions').innerHTML = '';
     d.devices.filter(x=>!x.migrated).forEach(dv=>{
-      $('actions').innerHTML += `<button onclick="migrate('${dv.sn}')">Migrate to ReSpark Cloud</button>`;
-      $('actions').innerHTML += `<p class="small">Not set up yet? <a href="/start?sn=${dv.sn}" style="color:var(--acc3,#34d399)">Connect your gateway</a> — one terminal command; migration to ReSpark happens automatically.</p>`;
+      $('actions').innerHTML += `<button onclick="migrate('${dv.sn}')">Migrate gateway to ReSpark cloud</button>`;
+      $('actions').innerHTML += `<p class="small">Not set up yet? <a href="/start?sn=${dv.sn}" style="color:var(--acc3,#34d399)">Connect your gateway</a> — one command, and the migration to ReSpark happens automatically.</p>`;
       $('actions').innerHTML += `<button class="sec" onclick="uninstall('${dv.sn}')">Remove ReSpark from this gateway</button>`;
-      $('actions').innerHTML += `<p class="small">Leaving for good? Removes every ReSpark file from the gateway and releases the battery. Migrate back to the vendor cloud first.</p>`; });
+      $('actions').innerHTML += `<p class="small">Removing ReSpark? This deletes all ReSpark files from the gateway and unlinks the battery. Migrate back to the vendor cloud first.</p>`; });
     if(allMig){
       allMigFlag = true;
       renderSub();
       d.devices.forEach(dv=>{ $('actions').innerHTML += `<button class="sec" onclick="rollback('${dv.sn}')">Migrate back to vendor cloud</button>`; });
       $('actions').innerHTML += `<button class="sec" disabled title="Return to the vendor cloud first">Remove ReSpark from this gateway</button>`;
-      $('actions').innerHTML += `<p class="small">Leaving for good? Migrate back to the vendor cloud first — then this button erases every ReSpark file from the gateway.</p>`;
+      $('actions').innerHTML += `<p class="small">Removing ReSpark? First migrate back to the vendor cloud — then this button deletes every ReSpark file from the gateway.</p>`;
       rail(4);
       $('gearwrap').classList.remove('hidden');
       showView('dash');
@@ -721,7 +721,7 @@ function planBuild(){
       if(w.end <= w.start){ errors.push(`${where}: end must be after start — windows can't cross midnight; split it into two windows instead.`); return; }
       if(!w.days.length){ errors.push(`${where}: pick at least one day.`); return; }
       const [sh,sm] = w.start.split(':').map(Number), [eh,em] = w.end.split(':').map(Number);
-      if (eh*60+em - (sh*60+sm) < 30) warns.push(`${where}: shorter than 30 min — the firmware has been seen to ignore very short windows.`);
+      if (eh*60+em - (sh*60+sm) < 30) warns.push(`${where}: shorter than 30 min — the battery may ignore very short windows.`);
     });
     const [a,b] = slots;
     if(a.enabled && b.enabled && a.start && a.end && b.start && b.end
@@ -778,13 +778,13 @@ async function planExcessCommit(v){
   try{
     const r = await api('/api/control', {sn:lastSn, key:'excess', value:+v});
     if(r.ok){ _planExcessCur = +v; await veilResult('Applied and verified ✓', true); }
-    else { planFillExcess(); await veilResult(`Write not confirmed — expected ${r.expected}, received ${r.actual===null?'nothing':r.actual} from the battery`, false); }
+    else { planFillExcess(); await veilResult(`Could not confirm the change — expected ${r.expected}, but the battery reported ${r.actual===null?'nothing':r.actual}`, false); }
   }catch(e){ planFillExcess(); await veilResult('Write failed: ' + (e.message||e), false); }
   finally{ uiUnlock(); }
 }
 async function planLoad(){
   $('planbox').classList.remove('hidden');
-  $('planMsg').textContent = 'Reading schedule from battery…';
+  $('planMsg').textContent = 'Loading the battery schedule…';
   try{
     const d = await api('/api/state?sn='+lastSn, null, 'GET');
     const hold = {}; (d.holding||[]).forEach(h=>hold[h.key]=h.value);
@@ -800,13 +800,13 @@ async function planLoad(){
       ? (planSummary(_planSched)==='empty' ? ' WARNING: battery is in Manual TOU but holds NO schedule windows — the battery follows nothing right now. Add windows below and Save.' : '')
       : ' The schedule below is what the battery holds right now (it only runs in Manual TOU).';
     const over = PLAN_CATS.filter(([c])=>_planForm[c]._overflow)
-      .map(([c])=>`Battery holds more than two ${CAT_NAME[c]} windows — the form shows the two most-used; saving will replace them.`).join(' ');
-    $('planMsg').textContent = `Schedule on battery: ${planSummary(_planSched)}.${note} ${over}`.trim();
+      .map(([c])=>`The battery has more than two ${CAT_NAME[c]} windows — the form shows the two most-used; saving replaces all windows on the battery.`).join(' ');
+    $('planMsg').textContent = `Current schedule on the battery: ${planSummary(_planSched)}.${note} ${over}`.trim();
   }catch(e){ $('planMsg').textContent = 'Load failed: ' + (e.message||e); _planSched = {}; _planForm = schedToForm({}); renderPlanForm(); }
 }
 async function planSetMode(code){
   if(code === _planMode) return;
-  $('planMsg').textContent = 'Writing mode…';
+  $('planMsg').textContent = 'Updating mode…';
   uiLock('Switching operating mode on the battery — please wait');
   try{
     const codeMap = {1:'auto',2:'semi',3:'manual'};
@@ -819,7 +819,7 @@ async function planSetMode(code){
           ? 'TOU mode ON (written & verified ✓) — but the battery holds NO windows yet: add at least one window below and press Save Schedule.'
           : 'TOU mode enabled (written & verified ✓). Stored schedule: '+planSummary(_planSched)+' — it runs on the battery from now on.'))
       : 'Schedule off — battery in '+(PLAN_MODES.find(m=>m[0]===code)[1])+' mode ✓';
-  }catch(e){ $('planMsg').textContent = 'Mode switch failed: ' + (e.message||e); }
+  }catch(e){ $('planMsg').textContent = 'Could not change the mode: ' + (e.message||e); }
   finally{ uiUnlock(); }
 }
 async function planSave(){
@@ -828,14 +828,14 @@ async function planSave(){
   if(errors.length){ $('planErr').textContent = errors[0]; return; }
   if(warns.length && !confirm(warns[0] + '\n\nSave anyway?')) return;
   if(planNormalise(sched) === planNormalise(_planSched)){
-    $('planMsg').textContent = 'Nothing changed — the battery already holds this schedule.'; return; }
-  $('planMsg').textContent = 'Writing to battery…';
+    $('planMsg').textContent = 'No changes to save — the battery already has this schedule.'; return; }
+  $('planMsg').textContent = 'Saving to the battery…';
   uiLock('Writing schedule to the battery — please wait');
   try{
     const r = await api('/api/schedule', {sn:lastSn, schedule:sched});
     if(!r.ok) throw new Error('Read-back mismatch, retry (registers '+r.mismatch.join(',')+')');
     _planSched = sched; _planForm = schedToForm(sched); renderPlanForm();
-    $('planMsg').textContent = `Written to battery and verified ✓ — now holding ${planSummary(sched)}.`;
+    $('planMsg').textContent = `Schedule saved and verified ✓ — current: ${planSummary(sched)}.`;
   }catch(e){ $('planMsg').textContent = 'Save failed: ' + (e.message||e); }
   finally{ uiUnlock(); }
 }
@@ -859,7 +859,7 @@ function veilResult(msg, ok){
   if(m){ m.textContent = msg; m.style.color = ok ? '#6EE7B7' : '#FCA5A5'; }
   return new Promise(res=>setTimeout(()=>{ if(m) m.style.color=''; res(); }, 1700));
 }
-function uiLock(msg){ _lockN++; $('lockMsg').textContent = msg || 'Writing to battery…'; $('lockveil').style.display='flex'; }
+function uiLock(msg){ _lockN++; $('lockMsg').textContent = msg || 'Saving to the battery…'; $('lockveil').style.display='flex'; }
 function uiUnlock(){ _lockN = Math.max(0, _lockN-1); if(!_lockN) $('lockveil').style.display='none'; }
 let _ctrlEdited = 0, _ctrlLast = '', _localHold = {}, _pending = {}, _ctrlCur = {};
 function sliderPct(def, v){ return Math.round((v - def.min) / (def.max - def.min) * 100); }
@@ -939,7 +939,7 @@ async function saveCtrl(key, value){
   try{
     const r = await api('/api/control', {sn:lastSn, key, value});
     if(!r.ok) delete _localHold[key];   // battery disagreed — show truth
-    await veilResult(r.ok ? 'Applied and verified ✓' : `Write not confirmed — expected ${r.expected}, received ${r.actual===null?'nothing':r.actual} from the battery`, r.ok);
+    await veilResult(r.ok ? 'Applied and verified ✓' : `Could not confirm the change — expected ${r.expected}, but the battery reported ${r.actual===null?'nothing':r.actual}`, r.ok);
   }catch(e){ delete _localHold[key]; await veilResult('Write failed: ' + (e.message||e), false); }
   finally{ uiUnlock(); }
 }
@@ -987,17 +987,17 @@ async function pfEmailConfirm(){
 }
 async function pfDel(){
   const pw=$('del_pw').value;
-  if(!pw){ $('delMsg').textContent='Type your password to confirm'; return; }
+  if(!pw){ $('delMsg').textContent='Enter your password to confirm'; return; }
   if(!_delArmed){
     _delArmed=1;
-    $('delBtn').textContent='Really delete? Click again';
+    $('delBtn').textContent='Delete your account? Click again to confirm';
     $('delMsg').textContent='This cannot be undone.';
     setTimeout(()=>{ _delArmed=0; $('delBtn').textContent='Delete account'; },5000);
     return;
   }
   try{
     await api('/api/profile/account',{password:pw},'DELETE');
-    $('delMsg').textContent='Account deleted. Goodbye!';
+    $('delMsg').textContent='Account deleted.';
     setTimeout(logout, 800);
   }catch(e){ _delArmed=0; $('delBtn').textContent='Delete account'; $('delMsg').textContent=e.message; }
 }
@@ -1143,7 +1143,7 @@ async function resendV(){
   say('Verification email resent.', 1);
   let n=60; const b=$('resendbtn'); b.disabled=true;
   if(resendTimer) clearInterval(resendTimer);
-  resendTimer = setInterval(()=>{ n--; b.textContent = `Resend code (${n}s)`;
+  resendTimer = setInterval(()=>{ n--; b.textContent = `Resend code in ${n}s`;
     if(n<=0){ clearInterval(resendTimer); b.disabled=false; b.textContent='Resend verification code'; } }, 1000);
 }
 
@@ -1173,7 +1173,7 @@ if(tok) afterLogin(); else rail(0);
   if(c){ history.replaceState({},'', '/');
     setTimeout(()=>{ $('forgotbox').style.display='block';
       $('fb_code').value=c.replace(/[^0-9]/g,'').slice(0,6);
-      $('fbHint').textContent='Finish resetting: enter your email above and a new password.';
+      $('fbHint').textContent='To reset your password, enter your email above and choose a new password.';
       $('email').focus(); }, 300);
   }
 })();

@@ -57,10 +57,10 @@ code{color:#E8EEF4}
       </div>
       <div class="step">
         <h2><span class="stepn">2</span>Find your gateway</h2>
-        <p class="small">This computer must be on your home Wi-Fi (not a guest network). Copy and run — usually under a minute:</p>
+        <p class="small">Your computer must be on your home Wi-Fi, not a guest network. Copy and run the command below — it usually takes under a minute:</p>
         <div class="cmd" id="find-mac"></div>
         <button class="go" data-cmd="find-mac">Copy command</button>
-        <p class="small found" id="findhint-mac" style="display:none">Gateway found ✓ Your step-3 command now has the address filled in below.</p>
+        <p class="small found" id="findhint-mac" style="display:none">Gateway found ✓ Your command for step 3 below now includes the gateway's IP address.</p>
       </div>
       <div class="step">
         <h2><span class="stepn">3</span>Migrate to ReSpark cloud</h2>
@@ -78,10 +78,10 @@ code{color:#E8EEF4}
       </div>
       <div class="step">
         <h2><span class="stepn">2</span>Find your gateway</h2>
-        <p class="small">This computer must be on your home Wi-Fi (not a guest network). Copy and run — usually under a minute:</p>
+        <p class="small">Your computer must be on your home Wi-Fi, not a guest network. Copy and run the command below — it usually takes under a minute:</p>
         <div class="cmd" id="find-win"></div>
         <button class="go" data-cmd="find-win">Copy command</button>
-        <p class="small" id="findhint-win" style="display:none">Gateway found ✓ Your step-3 command now has the address filled in below.</p>
+        <p class="small" id="findhint-win" style="display:none">Gateway found ✓ Your command for step 3 below now includes the gateway's IP address.</p>
       </div>
       <div class="step">
         <h2><span class="stepn">3</span>Migrate to ReSpark cloud</h2>
@@ -95,8 +95,8 @@ code{color:#E8EEF4}
     <div class="os hidden" id="p-phone">
       <div class="step">
         <h2>From a terminal app</h2>
-        <p class="small">If you already use an SSH app (a-Shell, Termius, Termux, iSH…), this is all of it.</p>
-        <p class="small">1. Find the gateway's IP: your router's device list — look for a device named <b>Homepower</b> (some routers show it oddly, e.g. "Philips SmartTV").</p>
+        <p class="small">If you already use an SSH app (a-Shell, Termius, Termux or iSH), these are the only steps.</p>
+        <p class="small">1. Find the gateway's IP address in your router's device list — look for a device named <b>Homepower</b> (some routers show it oddly, e.g. "Philips SmartTV").</p>
         <div class="cmd" id="phone1"></div>
         <button class="go" data-cmd="phone1">Copy</button>
         <p class="small">2. Password: <b>123456</b></p>
@@ -111,12 +111,13 @@ code{color:#E8EEF4}
 
   <div class="step">
     <h2>Wrong password?</h2>
-    <p class="small">If <b>123456</b> is refused, your installer changed it. Either recall it, or use the gateway's
-    own setup network: join the Wi-Fi it broadcasts (its <b>10-digit number</b> — that number is also the Wi-Fi
-    password), open <code>http://10.9.8.1</code>, log in <b>homepower / 123456</b>, and reconnect it to
-    your home Wi‑Fi (<b>2.4&nbsp;GHz only</b>). Then run the steps again.</p>
+    <p class="small">If <b>123456</b> is refused, your installer may have changed it. Try the password you were
+    given, or use the gateway's own setup network: join the Wi-Fi it broadcasts (its
+    <b>10-digit number</b> — that number is also the Wi-Fi password), open
+    <code>http://10.9.8.1</code>, log in <b>homepower / 123456</b>, and reconnect it to your home
+    Wi-Fi (<b>2.4&nbsp;GHz only</b>). Then run the steps again.</p>
   </div>
-  <p class="small">Something not working? Message us in the Energizer Homepower User Group — a human answers.
+  <p class="small">Need help? Message us in the Energizer Homepower User Group — someone will reply.
   Your setup commands contain a code that is unique to your battery; they can be re-issued any time.</p>
 </main>
 <script>
