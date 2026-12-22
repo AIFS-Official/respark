@@ -1155,17 +1155,26 @@ def logo():
     return FileResponse(f, media_type="image/svg+xml")
 
 
+@app.get("/manifest-darkfix.json")
+def manifest_darkfix():
+    return FileResponse(Path(__file__).parent / "static" / "manifest-darkfix.json",
+                        media_type="application/manifest+json",
+                        headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/manifest.json")
 def manifest():
-    return FileResponse(Path(__file__).parent / "static" / "manifest.json",
-                        media_type="application/manifest+json")
+    f = Path(__file__).parent / "static" / "manifest.json"
+    return FileResponse(f, media_type="application/manifest+json",
+                        headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/{name}.png")
 def app_icon(name: str):
     if name not in {"icon-192", "icon-512", "apple-touch-icon", "apple-touch-icon-precomposed",
                     "respark-icon-180", "respark-icon-192", "respark-icon-512",
-                    "rs180p", "rs192p", "rs512p", "rs2180", "rs2192", "rs2512"}:
+                    "rs180p", "rs192p", "rs512p", "rs2180", "rs2192", "rs2512",
+                    "rs180-darkfix", "rs192-darkfix", "rs512-darkfix"}:
         raise HTTPException(status_code=404)
     return FileResponse(Path(__file__).parent / "static" / f"{name}.png",
                         media_type="image/png",
