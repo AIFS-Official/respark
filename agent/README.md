@@ -4,7 +4,7 @@ ReSpark 專案的家端 Agent，運行在 OpenWrt 網關上（weclouds wegw7628,
 
 ## 架構
 
-- **WebSocket + JSON**（D27）：連接到 `wss://respark.cloud/mqtt`，JWT Bearer <_REDACTED>
+- **WebSocket + JSON**（D27）：連接到 `wss://respark.cc/mqtt`，JWT Bearer <_REDACTED>
 - **Modbus RTU**：讀取電池寄存器（FC=0x04 讀取、FC=0x06 寫入）
 - **iptables DNAT**：攔截 MQTT 流量（1884 → 本地 broker）
 - **asyncio event loop**：心跳、遙測、指令處理
@@ -106,7 +106,7 @@ tail -100 /var/log/respark-agent.log
 1. 檢查日誌：`tail -50 /var/log/respark-agent.log`
 2. 檢查 Python：`python3 -c "import websockets; import serial; import requests"`
 3. 檢查序列埠：`ls -la /dev/ttyUSB0`
-4. 檢查網路：`curl -I https://respark.cloud`
+4. 檢查網路：`curl -I https://respark.cc`
 
 ### WebSocket 連接失敗
 
