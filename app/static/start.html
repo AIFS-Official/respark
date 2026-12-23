@@ -136,13 +136,13 @@ function phWrap(text){ return esc(text).replace(/&lt;gateway-ip&gt;/g, '<span cl
 function render(){
   if(!D) return;
   const sn=D.sn, tk=D.tk;
-  putText('find-mac', "curl -ks 'https://respark.cloud/find?sn="+sn+"&tk="+tk+"' -o find.sh && bash find.sh");
-  putText('find-win', 'powershell -ExecutionPolicy Bypass -Command "iwr -useb \'https://respark.cloud/find.ps1?sn='+sn+'&tk='+tk+'\' | iex"');
+  putText('find-mac', "curl -ks 'https://respark.cc/find?sn="+sn+"&tk="+tk+"' -o find.sh && bash find.sh");
+  putText('find-win', 'powershell -ExecutionPolicy Bypass -Command "iwr -useb \'https://respark.cc/find.ps1?sn='+sn+'&tk='+tk+'\' | iex"');
   const ip = D.gateway_ip || '<gateway-ip>';
-  const ssh = "ssh -p 34522 -o StrictHostKeyChecking=accept-new homepower@"+ip+" \"curl -ks 'https://respark.cloud/go?sn="+sn+"&tk="+tk+"' | sh\"";
+  const ssh = "ssh -p 34522 -o StrictHostKeyChecking=accept-new homepower@"+ip+" \"curl -ks 'https://respark.cc/go?sn="+sn+"&tk="+tk+"' | sh\"";
   put('sshbox', phWrap(ssh)); put('sshbox2', phWrap(ssh));
   put('phone1', phWrap('ssh -p 34522 homepower@<gateway-ip>'));
-  putText('phone2', "curl -ks 'https://respark.cloud/go?sn="+sn+"&tk="+tk+"' | sh");
+  putText('phone2', "curl -ks 'https://respark.cc/go?sn="+sn+"&tk="+tk+"' | sh");
   if(D.gateway_ip){
     ['findhint-mac','findhint-win'].forEach(i=>{const e=document.getElementById(i); if(e) e.style.display='block';});
   }

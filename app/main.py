@@ -1,5 +1,5 @@
 """ReSpark v0 — registration, device claim, agent command channel.
-Deploy: altare-sg2 /home/respark/app (uvicorn :3002, nginx routes respark.cloud)
+Deploy: altare-sg2 /home/respark/app (uvicorn :3002, nginx routes respark.cc)
 Plain-text agent protocol (busybox-friendly, no JSON escaping):
   GET /agent/task?sn=&token=   -> 204 no task | 200 plain shell script
   POST /agent/ack?sn=&token=   <- body = execution output (urlencoded)
@@ -549,7 +549,7 @@ def _brand_email(intro_html: str, code: str, cta: str | None = None, cta_link: s
   <div style="max-width:480px;margin:0 auto;background:#0B0F14;border:1px solid #1B2634;border-radius:14px;padding:26px 24px;color:#E8EEF4">
     <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse">
       <tr>
-        <td style="padding-right:12px"><img src="https://respark.cloud/respark-icon-192.png" width="40" height="40" alt="ReSpark" style="border-radius:9px;display:block"></td>
+        <td style="padding-right:12px"><img src="https://respark.cc/respark-icon-192.png" width="40" height="40" alt="ReSpark" style="border-radius:9px;display:block"></td>
         <td style="vertical-align:middle">
           <div style="font-size:18px;font-weight:700;color:#F4F8F6;letter-spacing:.2px;line-height:1.2">ReSpark</div>
           <div style="font-size:8.5px;font-weight:600;letter-spacing:2.6px;color:#5C6B7A">BATTERY CLOUD</div>
@@ -560,7 +560,7 @@ def _brand_email(intro_html: str, code: str, cta: str | None = None, cta_link: s
     <div style="font-size:15px;line-height:1.7">{intro_html}</div>
     {code_block}{btn}{note_html}
     <div style="height:1px;background:#1B2634;margin:24px 0 14px"></div>
-    <p style="font-size:11.5px;color:#55677A;margin:0;line-height:1.6">ReSpark — independent battery cloud for Homepower batteries.<br>respark.cloud · support@respark.cc · Not affiliated with Energizer.</p>
+    <p style="font-size:11.5px;color:#55677A;margin:0;line-height:1.6">ReSpark — independent battery cloud for Homepower batteries.<br>respark.cc · support@respark.cc · Not affiliated with Energizer.</p>
   </div>
 </div>"""
 
@@ -570,7 +570,7 @@ def _resend_mail(to: str, subject: str, html: str) -> None:
     data = urllib.parse.urlencode({"from": MAIL_FROM, "to": to, "subject": subject, "html": html}).encode()
     req = urllib.request.Request("https://api.resend.com/emails", data=data, method="POST",
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/x-www-form-urlencoded",
-                 "User-Agent": "ReSparkApp/1.0 (respark.cloud)"})
+                 "User-Agent": "ReSparkApp/1.0 (respark.cc)"})
     urllib.request.urlopen(req, timeout=25).read()
 
 
@@ -1297,7 +1297,7 @@ def _env(name: str, default: str = "") -> str:
 
 STRIPE_SECRET = _env("STRIPE_SECRET_KEY")
 STRIPE_WH = _env("STRIPE_WEBHOOK_SECRET")
-SITE = "https://respark.cloud"
+SITE = "https://respark.cc"
 
 
 def stripe_api(path: str, **form) -> dict:

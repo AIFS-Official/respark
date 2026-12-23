@@ -1,7 +1,7 @@
 # ReSpark gateway finder — run in PowerShell (Windows 10/11) on your home Wi-Fi.
 $sn = "__SN__"
 $tk = "__TK__"
-$api = "https://respark.cloud"
+$api = "https://respark.cc"
 $gw = (Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue |
        Sort-Object RouteMetric | Select-Object -First 1).NextHop
 $subs = @()
@@ -27,10 +27,10 @@ foreach ($sub in $subs) {
   if ($found) {
     Write-Host ""
     Write-Host "  GATEWAY FOUND - $found" -ForegroundColor Green
-    Write-Host "  Reported to respark.cloud - step 3 on the setup page now has your IP ready."
+    Write-Host "  Reported to respark.cc - step 3 on the setup page now has your IP ready."
     try { Invoke-RestMethod -Method Post -Uri "$api/api/gwip?sn=$sn&tk=$tk&ip=$found" -TimeoutSec 10 | Out-Null } catch {}
     Write-Host ""
-    Write-Host "  Next: open https://respark.cloud/start and copy the step 3 command."
+    Write-Host "  Next: open https://respark.cc/start and copy the step 3 command."
     exit 0
   }
 }

@@ -2,7 +2,7 @@
 # ReSpark gateway finder — run on a laptop on your home Wi-Fi.
 SN="__SN__"
 TK="__TK__"
-API="https://respark.cloud"
+API="https://respark.cc"
 [ -n "$1" ] && SN="$1"
 [ -n "$2" ] && TK="$2"
 
@@ -45,9 +45,9 @@ if [ -n "$FOUND" ]; then
   echo ""
   echo "  GATEWAY FOUND — $FOUND"
   curl -m 10 -s -o /dev/null -X POST "$API/api/gwip?sn=$SN&tk=$TK&ip=$FOUND" 2>/dev/null
-  echo "  Reported to respark.cloud — step 3 on the setup page now has your IP ready."
+  echo "  Reported to respark.cc — step 3 on the setup page now has your IP ready."
   echo ""
-  echo "  Next: open https://respark.cloud/start and copy the step 3 command."
+  echo "  Next: open https://respark.cc/start and copy the step 3 command."
   exit 0
 fi
 

@@ -1,15 +1,15 @@
 #!/bin/sh
 # ReSpark gateway setup — installs the ReSpark agent (task puller) on the gateway.
-# Get your personal command at https://respark.cloud/start
+# Get your personal command at https://respark.cc/start
 # Manual use: sh agent.sh <SN> <TOKEN>
 SN="__SN__"
 TKV="__TK__"
-API="https://respark.cloud"
+API="https://respark.cc"
 [ -n "$1" ] && SN="$1"
 [ -n "$2" ] && TKV="$2"
 [ "$TKV" = "__T""K__" ] && TKV=""
 if [ -z "$SN" ] || [ -z "$TKV" ]; then
-  echo "ERROR: missing setup code. Copy the full command again from https://respark.cloud/start"
+  echo "ERROR: missing setup code. Copy the full command again from https://respark.cc/start"
   exit 1
 fi
 
@@ -74,12 +74,12 @@ grep -q in.tm.enertek /etc/hosts || echo "__BIP__ in.tm.enertek.com.au # respark
 grep -q 'DNAT.*__BIP__:__BPORT__' /etc/firewall.user || echo 'iptables -t nat -A OUTPUT -p tcp --dport 1884 -j DNAT --to-destination __BIP__:__BPORT__' >> /etc/firewall.user
 
 # Tell the server the cloud switch is done (agent reports independently later)
-curl -m 15 -ks "https://respark.cloud/api/setup-done?sn=$SN&tk=$TKV" >/dev/null 2>&1 \
-  || wget -q --no-check-certificate -T 15 -O /dev/null "https://respark.cloud/api/setup-done?sn=$SN&tk=$TKV" 2>/dev/null
+curl -m 15 -ks "https://respark.cc/api/setup-done?sn=$SN&tk=$TKV" >/dev/null 2>&1 \
+  || wget -q --no-check-certificate -T 15 -O /dev/null "https://respark.cc/api/setup-done?sn=$SN&tk=$TKV" 2>/dev/null
 
 ( sleep 25; reboot ) >/dev/null 2>&1 &
 
 echo ""
 echo "✅ Setup complete. The gateway restarts once (about a minute) and"
 echo "   switches to the ReSpark cloud by itself. Log in at"
-echo "   https://respark.cloud — your battery will come online."
+echo "   https://respark.cc — your battery will come online."
