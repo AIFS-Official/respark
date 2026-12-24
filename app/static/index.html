@@ -498,7 +498,7 @@ async function afterLogin(){
     $('claimbox').classList.toggle('hidden', claimed);
     let allMig = claimed, migratedSn = null;
     $('devlist').innerHTML = d.devices.map(dv=>{
-      let pill = dv.migrated ? '<span class="pill live">ReSpark</span>' : '<span class="pill warn">Vendor Cloud</span>';
+      let pill = dv.migrated ? '<span class="pill live">ReSpark</span>' : '<span class="pill warn">Manufacture Cloud</span>';
       if(dv.last_seen){ const age = Math.round(Date.now()/1000 - dv.last_seen);
         if(age > 300) pill = '<span class="pill idle">Offline ' + Math.round(age/60) + ' min</span>'; }
       else pill = '<span class="pill idle">Offline</span>';
@@ -512,13 +512,13 @@ async function afterLogin(){
       $('actions').innerHTML += `<button onclick="migrate('${dv.sn}')">Migrate gateway to ReSpark cloud</button>`;
       $('actions').innerHTML += `<p class="small">Not set up yet? <a href="/start?sn=${dv.sn}" style="color:var(--acc3,#34d399)">Connect your gateway</a> — one command, and the migration to ReSpark happens automatically.</p>`;
       $('actions').innerHTML += `<button class="sec" onclick="uninstall('${dv.sn}')">Remove ReSpark from this gateway</button>`;
-      $('actions').innerHTML += `<p class="small">Removing ReSpark? This deletes all ReSpark files from the gateway and unlinks the battery. Migrate back to the vendor cloud first.</p>`; });
+      $('actions').innerHTML += `<p class="small">Removing ReSpark? This deletes all ReSpark files from the gateway and unlinks the battery. Migrate back to the Manufacture cloud first.</p>`; });
     if(allMig){
       allMigFlag = true;
       renderSub();
-      d.devices.forEach(dv=>{ $('actions').innerHTML += `<button class="sec" onclick="rollback('${dv.sn}')">Migrate back to vendor cloud</button>`; });
-      $('actions').innerHTML += `<button class="sec" disabled title="Return to the vendor cloud first">Remove ReSpark from this gateway</button>`;
-      $('actions').innerHTML += `<p class="small">Removing ReSpark? First migrate back to the vendor cloud — then this button deletes every ReSpark file from the gateway.</p>`;
+      d.devices.forEach(dv=>{ $('actions').innerHTML += `<button class="sec" onclick="rollback('${dv.sn}')">Migrate back to Manufacture cloud</button>`; });
+      $('actions').innerHTML += `<button class="sec" disabled title="Return to the Manufacture cloud first">Remove ReSpark from this gateway</button>`;
+      $('actions').innerHTML += `<p class="small">Removing ReSpark? First migrate back to the Manufacture cloud — then this button deletes every ReSpark file from the gateway.</p>`;
       rail(4);
       $('gearwrap').classList.remove('hidden');
       showView('dash');
@@ -1068,7 +1068,7 @@ function watchTerminal(sn, wantMig){
         clearInterval(watchTimer); busy(0);
         if(!wantMig && teleTimer){ clearInterval(teleTimer); teleTimer=null; $('telebox').classList.add('hidden'); }
         afterLogin();
-        say(wantMig ? 'Migration complete — your battery now talks to ReSpark.' : 'Back on the vendor cloud.', 1);
+        say(wantMig ? 'Migration complete — your battery now talks to ReSpark.' : 'Back on the Manufacture cloud.', 1);
       }
     }catch(e){}
   };
@@ -1085,7 +1085,7 @@ async function rollback(sn){
   watchTerminal(sn, false);
 }
 async function uninstall(sn){
-  if(!confirm('Remove ReSpark from this gateway?\n\nDeletes ReSpark\'s files on the gateway and releases the battery. The vendor cloud is offline, so the battery will have no cloud service until it is set up again. You can re-add it any time with the setup wizard.')) return;
+  if(!confirm('Remove ReSpark from this gateway?\n\nDeletes ReSpark\'s files on the gateway and releases the battery. The Manufacture cloud is offline, so the battery will have no cloud service until it is set up again. You can re-add it any time with the setup wizard.')) return;
   busy(1); try{ await api('/api/uninstall',{sn}); }catch(e){ say(e.message); busy(0); return; }
   say('Removal queued — the gateway cleans itself up within ~1 minute.');
   const t0 = Date.now();
