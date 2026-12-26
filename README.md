@@ -59,8 +59,8 @@ Donations keep the servers, email, and domain alive:
 
 Use at your own risk; modifying a battery's operating parameters can void
 warranties and, done badly, can do worse. Read the
-[EULA](https://respark.cc/terms),
-[privacy policy](https://respark.cc/privacy), and
+[EULA](https://respark.cc/legal/terms),
+[privacy policy](https://respark.cc/legal/privacy), and
 [risk register](docs/RISK-REGISTER.md) before pointing anything at your
 hardware. ReSpark is an independent third-party service and is not affiliated
 with, endorsed by, or representing Energizer Brands, LLC, Enertek Holdings
