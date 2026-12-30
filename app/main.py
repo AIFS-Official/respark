@@ -1169,6 +1169,22 @@ def manifest():
                         headers={"Cache-Control": "no-cache"})
 
 
+# ---------- SEO: robots + sitemap (served from app/ so deploys keep them fresh) ----------
+
+@app.get("/robots.txt")
+def robots_txt():
+    return FileResponse(Path(__file__).parent / "static" / "robots.txt",
+                        media_type="text/plain",
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.get("/sitemap.xml")
+def sitemap_xml():
+    return FileResponse(Path(__file__).parent / "static" / "sitemap.xml",
+                        media_type="application/xml",
+                        headers={"Cache-Control": "no-store"})
+
+
 @app.get("/{name}.png")
 def app_icon(name: str):
     if name not in {"icon-192", "icon-512", "apple-touch-icon", "apple-touch-icon-precomposed",
