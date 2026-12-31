@@ -53,6 +53,42 @@ except Exception:
 for _k in [k for k in data if "/Output#" in k]:
     del data[_k]
 
+
+def prune_stale():
+    """Drop keys no device has refreshed within STALE_AGE (bounded growth)."""
+    now = time.time()
+    for k in [k for k, v in data.items()
+              if not (isinstance(v, dict) and now - v.get("ts", 0) < STALE_AGE)]:
+        del data[k]
+
+
+def flush():
+    tmp = OUT + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f)
+    os.replace(tmp, OUT)
+
+
+prune_stale()
+
+_dirty = [False]
+
+
+def _topic_ok(topic):
+    """Write-amplification guard: bounded topic count/length per serial."""
+    if len(topic) > MAX_TOPIC_LEN or topic.count("/") < 2:
+        return False
+    if topic not in data:
+        sn = topic.split("/")[1]
+        n = 0
+        for k in data:
+            parts = k.split("/")
+            if len(parts) > 1 and parts[1] == sn:
+                n += 1
+                if n >= MAX_TOPICS_PER_SN:
+                    return False  # this device invented more subtopics than allowed
+    return True
+
 C = creds()
 last_poll = 0.0
 client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
@@ -83,11 +119,10 @@ def on_message(c, u, msg):
             raise UnicodeDecodeError("ascii", payload, 0, 1, "ctrl")
     except UnicodeDecodeError:
         text = payload.hex()
+    if not _topic_ok(topic):
+        return
     data[topic] = {"payload": text[:8000], "ts": time.time()}
-    tmp = OUT + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(data, f)
-    os.replace(tmp, OUT)
+    _dirty[0] = True  # flushed every FLUSH_SECS from the main loop, not per message
 
 
 def poll_reads(c):
@@ -118,6 +153,17 @@ client.on_connect = on_connect
 client.on_message = on_message
 client.connect(C["host"], int(C["port"]), 60)
 client.loop_start()
+flush()
+last_prune = time.time()
+last_flush = 0.0
 while True:
     poll_reads(client)
-    time.sleep(5)
+    now = time.time()
+    if _dirty[0] and now - last_flush >= FLUSH_SECS:
+        flush()
+        last_flush = now
+        _dirty[0] = False
+    if now - last_prune >= PRUNE_SECS:
+        prune_stale()
+        last_prune = now
+    time.sleep(1)
