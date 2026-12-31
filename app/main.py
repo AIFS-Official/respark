@@ -61,7 +61,8 @@ def init() -> None:
         )
         for col in ("plan TEXT DEFAULT 'free'", "stripe_customer_id TEXT", "stripe_sub_id TEXT",
                     "verified INTEGER DEFAULT 0", "vcode TEXT", "vemail TEXT",
-                    "vbad INTEGER DEFAULT 0", "reset_code TEXT", "reset_sent REAL"):
+                    "vbad INTEGER DEFAULT 0", "reset_code TEXT", "reset_sent REAL",
+                    "rbad INTEGER DEFAULT 0"):
             try:
                 c.execute(f"ALTER TABLE users ADD COLUMN {col}")
             except sqlite3.OperationalError:
@@ -662,8 +663,10 @@ def verify(body: VCode, request: Request):
             bad = (u["vbad"] if "vbad" in u.keys() and u["vbad"] else 0) + 1
             if bad >= 6:
                 c.execute("UPDATE users SET vcode=NULL, vbad=0 WHERE id=?", (u["id"],))
+                c.commit()  # commit before raise: HTTPException inside `with db()` rolls back
                 raise HTTPException(400, "Too many wrong tries — this code has expired, send a new one")
             c.execute("UPDATE users SET vbad=? WHERE id=?", (bad, u["id"]))
+            c.commit()  # otherwise the failed-attempt counter never persists
             raise HTTPException(400, "Wrong code — use the latest one from your email")
         c.execute("UPDATE users SET verified=1, vcode=NULL, vbad=0 WHERE id=?", (u["id"],))
     return {"ok": True}
@@ -758,13 +761,16 @@ class ForgotConfirm(BaseModel):
 def forgot_send(body: ForgotSend, request: Request):
     email = body.email.strip().lower()
     _rate("fpip:" + _client_ip(request), 10, 3600, "Too many resets from here — try again later")
+    # per-email bucket applied BEFORE the existence branch: if only registered
+    # emails enter it, the 429 on the 4th request/hour is an existence oracle
+    _rate("fp:" + email, 3, 3600, "Reset emails are limited to 3 per hour")
     code = None
     with db() as c:
         u = c.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
         if u:
-            _rate("fp:" + email, 3, 3600, "Reset emails are limited to 3 per hour")
             code = f"{secrets.randbelow(10**6):06d}"
-            c.execute("UPDATE users SET reset_code=?, reset_sent=? WHERE id=?", (code, time.time(), u["id"]))
+            c.execute("UPDATE users SET reset_code=?, reset_sent=?, rbad=0 WHERE id=?",
+                      (code, time.time(), u["id"]))
     if code:
         try:
             send_reset_email(email, code)
@@ -777,14 +783,35 @@ def forgot_send(body: ForgotSend, request: Request):
 def forgot_confirm(body: ForgotConfirm, request: Request):
     email = body.email.strip().lower()
     _rate("fpc:" + _client_ip(request), 10, 600, "Too many attempts — wait a moment")
+    _rate("fpc-acct:" + email, 12, 600, "Too many attempts on this account — wait a moment")
     if len(body.new) < 8:
         raise HTTPException(422, "New password must be at least 8 characters")
     with db() as c:
-        u = c.execute("SELECT id, reset_code FROM users WHERE email=?", (email,)).fetchone()
-        if not u or not u["reset_code"] or u["reset_code"].lower() != body.code.strip().lower():
+        u = c.execute("SELECT id, reset_code, reset_sent, rbad FROM users WHERE email=?",
+                      (email,)).fetchone()
+        if not u or not u["reset_code"]:
+            raise HTTPException(400, "Wrong or expired code — request a new one")
+        # codes expire by age (reset_sent was stored but never read), so the
+        # ~10^6 space can't be brute-forced across an unlimited window
+        if time.time() - (u["reset_sent"] or 0) > 3600:
+            c.execute("UPDATE users SET reset_code=NULL, rbad=0 WHERE id=?", (u["id"],))
+            c.commit()  # commit before raise or the invalidation rolls back
+            raise HTTPException(400, "Wrong or expired code — request a new one")
+        if u["reset_code"].lower() != body.code.strip().lower():
+            # per-account failed-attempt budget (mirrors the vbad pattern in
+            # /api/verify): a wrong code must consume the code after N tries.
+            # commit() before raising: HTTPException inside `with db()` would
+            # otherwise roll the counter/invalidate back
+            bad = (u["rbad"] if "rbad" in u.keys() and u["rbad"] else 0) + 1
+            if bad >= 6:
+                c.execute("UPDATE users SET reset_code=NULL, rbad=0 WHERE id=?", (u["id"],))
+                c.commit()
+                raise HTTPException(400, "Too many wrong tries — this code has expired, request a new one")
+            c.execute("UPDATE users SET rbad=? WHERE id=?", (bad, u["id"]))
+            c.commit()
             raise HTTPException(400, "Wrong or expired code — request a new one")
         tok = secrets.token_hex(24)
-        c.execute("UPDATE users SET passhash=?, reset_code=NULL WHERE id=?", (hashpw2(body.new), u["id"]))
+        c.execute("UPDATE users SET passhash=?, reset_code=NULL, rbad=0 WHERE id=?", (hashpw2(body.new), u["id"]))
         c.execute("INSERT INTO sessions VALUES(?,?,?)", (tok, u["id"], time.time()))
         c.execute("DELETE FROM sessions WHERE user_id=? AND token<>?", (u["id"], tok))  # kick other devices
     return {"token": tok}
