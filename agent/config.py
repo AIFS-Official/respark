@@ -65,10 +65,22 @@ class AgentConfig:
             self._config["agent"] = dict(DEFAULTS)
 
     def save(self) -> None:
-        """Persist current config to disk."""
+        """Persist current config to disk (secrets inside: restrict to root)."""
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-        with open(str(self.path), "w") as f:
-            self._config.write(f)
+        try:
+            os.chmod(str(CONFIG_DIR), 0o700)
+        except OSError:
+            pass
+        old_umask = os.umask(0o077)
+        try:
+            with open(str(self.path), "w") as f:
+                self._config.write(f)
+        finally:
+            os.umask(old_umask)
+        try:
+            os.chmod(str(self.path), 0o600)
+        except OSError:
+            pass
 
     # --- Typed accessors -------------------------------------------------
 

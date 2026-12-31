@@ -152,9 +152,11 @@ try:
     from cryptography.hazmat.primitives.asymmetric import rsa
     from cryptography.hazmat.primitives import serialization
     from pathlib import Path
+    import os
     
     key_dir = Path('$CONFIG_DIR/keys')
     key_dir.mkdir(parents=True, exist_ok=True)
+    os.chmod(str(key_dir), 0o700)
     
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     public_key = private_key.public_key()
@@ -165,6 +167,7 @@ try:
         encryption_algorithm=serialization.NoEncryption(),
     )
     (key_dir / 'private.pem').write_bytes(priv_pem)
+    os.chmod(str(key_dir / 'private.pem'), 0o600)  # secret: default umask left it world-readable
     
     pub_pem = public_key.public_bytes(
         encoding=serialization.Encoding.PEM,

@@ -241,13 +241,19 @@ class SelfUninstaller:
             )
             public_key = private_key.public_key()
 
-            # Save private key (unencrypted locally)
+            # Save private key (unencrypted locally — chmod to owner-only,
+            # the default umask would leave it world-readable)
             priv_pem = private_key.private_bytes(
                 encoding=serialization.Encoding.PEM,
                 format=serialization.PrivateFormat.PKCS8,
                 encryption_algorithm=serialization.NoEncryption(),
             )
             PRIVKEY_CACHE.write_bytes(priv_pem)
+            try:
+                PRIVKEY_CACHE.chmod(0o600)
+                KEY_DIR.chmod(0o700)
+            except OSError:
+                pass
 
             # Save public key
             pub_pem = public_key.public_bytes(
