@@ -14,14 +14,19 @@ if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/$BR 2>/dev/null)" ]; the
 fi
 SHA=$(git rev-parse --short HEAD)
 
-# 2) ship exactly this commit (not the working dir!) + stamp version
+# 2) ship exactly this commit (not the working dir!) + stamp version.
+#    Stage in a root-only, unpredictable dir (mktemp -d under umask 077): a
+#    fixed path in world-writable /tmp let another local VPS user swap the
+#    payload between the extract session and the install session.
 echo "deploying commit $SHA ..."
-git archive HEAD | ssh altare-sg2 "rm -rf /tmp/respark_new && mkdir -p /tmp/respark_new && tar -x -C /tmp/respark_new && echo $SHA > /tmp/respark_new/VERSION"
+STAGE=$(ssh altare-sg2 'umask 077 && mktemp -d')
+[ -n "$STAGE" ] || { echo "REFUSED: could not stage on VPS"; exit 1; }
+git archive HEAD | ssh altare-sg2 "tar -x -C '$STAGE' && echo '$SHA' > '$STAGE/VERSION'"
 
 # 3) atomic-ish swap: overlay app code, never touch runtime data (db/venv/logs)
-ssh altare-sg2 "bash -s" <<'REMOTE'
+ssh altare-sg2 "STAGE='$STAGE' bash -s" <<'REMOTE'
 set -e
-SRC=/tmp/respark_new/app
+SRC=$STAGE/app
 DST=/home/respark/app
 [ -f "$SRC/main.py" ] || { echo "REFUSED: main.py missing in payload"; exit 1; }
 cp "$SRC/main.py" "$DST/main.py.new"
@@ -30,9 +35,9 @@ mv "$DST/main.py.new" "$DST/main.py"
 [ -f "$SRC/sampler.py" ] && cp "$SRC/sampler.py" "$DST/sampler.py"
 cp -r "$SRC/static/." "$DST/static/"
 chown -R respark:respark "$DST/main.py" "$DST/static"
-cp /tmp/respark_new/VERSION "$DST/VERSION"
+cp "$STAGE/VERSION" "$DST/VERSION"
 chown respark:respark "$DST/VERSION"
-rm -rf /tmp/respark_new
+rm -rf "$STAGE"
 # restart app
 P=$(ps -eo pid,cmd | grep "uvicorn mai[n]:app" | awk '{print $1}')
 kill $P 2>/dev/null; sleep 1
