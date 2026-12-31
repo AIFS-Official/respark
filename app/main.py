@@ -185,6 +185,32 @@ def broker_deprovision(sn: str) -> None:
         pass
 
 
+def telemetry_purge(sn: str) -> None:
+    """Drop cached telemetry frames for a serial (ownership just ended).
+
+    Without this the next owner of the serial sees the previous owner's
+    last frames and holding-register settings via /api/state and
+    /api/telemetry — the same inheritance the history purge prevents,
+    surviving in its cache copy. Best-effort: the bridge may re-add fresh
+    frames written before the device actually left.
+    """
+    f = Path(__file__).parent / "telemetry.json"
+    try:
+        raw = json.loads(f.read_text())
+    except Exception:
+        return
+    pref = f"Enertek/{sn}/"
+    if any(k.startswith(pref) for k in raw):
+        raw = {k: v for k, v in raw.items() if not k.startswith(pref)}
+        try:
+            tmp = str(f) + ".purge"
+            with open(tmp, "w") as fh:
+                json.dump(raw, fh)
+            os.replace(tmp, f)
+        except Exception:
+            pass
+
+
 def require_user(request: Request) -> sqlite3.Row:
     tok = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip()
     with db() as c:
@@ -843,8 +869,14 @@ def profile_delete(body: KillAccount, request: Request):
         row = c.execute("SELECT passhash FROM users WHERE id=?", (u["id"],)).fetchone()
         if not checkpw(body.password, row["passhash"]):
             raise HTTPException(403, "Password is wrong")
+        # Delete history FIRST: once user_id is NULLed the subquery finds no
+        # rows, so the old ordering left the energy profile behind for the
+        # next owner of these devices (up to the 45-day sampler prune)
+        sns = [r["sn"] for r in c.execute("SELECT sn FROM devices WHERE user_id=?", (u["id"],))]
+        for sn in sns:
+            c.execute("DELETE FROM history WHERE sn=?", (sn,))
+            telemetry_purge(sn)  # cached frames must leave with the owner too
         c.execute("UPDATE devices SET user_id=NULL WHERE user_id=?", (u["id"],))
-        c.execute("DELETE FROM history WHERE sn IN (SELECT sn FROM devices WHERE user_id=?)", (u["id"],))
         c.execute("DELETE FROM donations WHERE user_id=?", (u["id"],))
         c.execute("DELETE FROM sessions WHERE user_id=?", (u["id"],))
         c.execute("DELETE FROM users WHERE id=?", (u["id"],))
@@ -921,6 +953,7 @@ def uninstall(body: Sn, request: Request):
         if not d["agent_token"]:
             # never bootstrapped — nothing on the gateway to remove
             c.execute("DELETE FROM history WHERE sn=?", (d["sn"],))
+            telemetry_purge(d["sn"])
             c.execute("UPDATE devices SET user_id=NULL, gateway_ip=NULL WHERE sn=?",
                       (d["sn"],))
             return {"ok": True, "note": "released"}
@@ -1134,6 +1167,7 @@ async def agent_ack(sn: str, token: str, request: Request):
             # device leaves the account and its energy profile goes with it —
             # a next owner must not inherit the previous one's history
             c.execute("DELETE FROM history WHERE sn=?", (sn,))
+            telemetry_purge(sn)  # ...nor its cached telemetry frames
             c.execute(
                 "UPDATE devices SET user_id=NULL, last_result=?, agent_token=NULL, "
                 "gateway_ip=NULL, migrated=0 WHERE sn=?",
