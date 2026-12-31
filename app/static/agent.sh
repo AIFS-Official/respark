@@ -14,6 +14,7 @@ if [ -z "$SN" ] || [ -z "$TKV" ]; then
 fi
 
 mkdir -p /etc/respark
+chmod 700 /etc/respark   # root-only: holds the device token and the fetched task file
 
 cat > /usr/sbin/respark-agent <<'AGENT_EOF'
 #!/bin/sh
@@ -24,7 +25,8 @@ C=/etc/respark/agent.conf
 . "$C"
 [ -n "$API" ] && [ -n "$SN" ] && [ -n "$TOKEN" ] || exit 0
 
-T=/tmp/respark_task.sh
+umask 077
+T=/etc/respark/task.sh   # root-only dir: /tmp lets a local writer symlink/plant the executed file
 URL="$API/agent/task?sn=$SN&token=$TOKEN"
 
 if command -v curl >/dev/null 2>&1; then
@@ -40,12 +42,12 @@ OUT=$(sh "$T" 2>&1 | head -c 1500)
 if command -v curl >/dev/null 2>&1; then
   curl -m 15 -s -X POST "$API/agent/ack?sn=$SN&token=$TOKEN" --data-binary "$OUT" -H 'Content-Type: text/plain' >/dev/null 2>&1
 else
-  printf '%s' "$OUT" > /tmp/respark_ack.txt
+  printf '%s' "$OUT" > /etc/respark/ack.txt
   wget -q -T 15 -O /dev/null \
     --header 'Content-Type: text/plain' \
-    --post-file /tmp/respark_ack.txt \
+    --post-file /etc/respark/ack.txt \
     "$API/agent/ack?sn=$SN&token=$TOKEN" 2>/dev/null
-  rm -f /tmp/respark_ack.txt
+  rm -f /etc/respark/ack.txt
 fi
 rm -f "$T"
 exit 0

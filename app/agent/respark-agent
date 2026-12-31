@@ -6,7 +6,8 @@ C=/etc/respark/agent.conf
 . "$C"
 [ -n "$API" ] && [ -n "$SN" ] && [ -n "$TOKEN" ] || exit 0
 
-T=/tmp/respark_task.sh
+umask 077
+T=/etc/respark/task.sh   # root-only dir: /tmp lets a local writer symlink/plant the executed file
 CODE=$(curl -m 15 -s "$API/agent/task?sn=$SN&token=$TOKEN" -o "$T" -w "%{http_code}" 2>/dev/null)
 [ "$CODE" = "200" ] || exit 0
 [ -s "$T" ] || exit 0
