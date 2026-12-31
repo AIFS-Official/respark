@@ -5,6 +5,7 @@ Plain-text agent protocol (busybox-friendly, no JSON escaping):
   POST /agent/ack?sn=&token=   <- body = execution output (urlencoded)
 """
 import hashlib
+import html as _html
 import json
 import os
 import re
@@ -659,7 +660,9 @@ def verify_link(code: str, request: Request):
                 return HTMLResponse("<body style='background:#0B0F14;color:#E8EEF4;font-family:sans-serif;text-align:center;padding-top:80px'><h2>✓ Email verified</h2><p>Close this tab and return to the ReSpark app.</p></body>")
             raise HTTPException(400, "This code is invalid or already used; request a new one in the app")
         # anonymous: show a minimal page that stores nothing and bounces to app
-        return HTMLResponse(f"<body style='background:#0B0F14;color:#E8EEF4;font-family:sans-serif;text-align:center;padding-top:80px'><h2>Please sign in first</h2><p>Signing in completes verification automatically (code {code})</p><p><a style='color:#34d399' href='/'>Back to ReSpark</a></p></body>")
+        # (code is user-controlled — escape it or the page is a reflected XSS)
+        safe_code = _html.escape(code[:64], quote=True)
+        return HTMLResponse(f"<body style='background:#0B0F14;color:#E8EEF4;font-family:sans-serif;text-align:center;padding-top:80px'><h2>Please sign in first</h2><p>Signing in completes verification automatically (code {safe_code})</p><p><a style='color:#34d399' href='/'>Back to ReSpark</a></p></body>")
 
 
 class Cred(BaseModel):
