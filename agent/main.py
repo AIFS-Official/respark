@@ -223,6 +223,16 @@ class ReSparkAgent:
         """Connect WebSocket to VPS."""
         import websockets
 
+        # A drop later than the token lifetime must not be terminal: refresh
+        # the JWT before reconnecting (is_token_valid was only consulted once
+        # at startup, so the old code reused an expired token forever and the
+        # device stayed offline until a physical power-cycle).
+        if not self._token or not self.config.is_token_valid():
+            self.logger.info("agent", "auth", "renew", "token missing/expired",
+                             "re-authenticating before reconnect")
+            if not await self._authenticate():
+                raise RuntimeError("re-authentication failed")
+
         headers = {"Authorization": f"Bearer {self._token}"}
         self.logger.ws("connect", self._ws_url, "connecting")
         self.ws = await websockets.connect(
