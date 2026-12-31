@@ -79,6 +79,14 @@ def init() -> None:
             pass  # column already present
 
         try:
+            # the token an already-installed gateway may still hold across a
+            # re-claim; self-heal adoption only accepts THIS value, not any
+            # token an sn-guesser happens to present
+            c.execute("ALTER TABLE devices ADD COLUMN prev_token TEXT")
+        except sqlite3.OperationalError:
+            pass  # column already present
+
+        try:
             # battery-local day boundary (owner decision 12-21): device daily counters
             # reset at the battery's own local midnight (verified live 11:00 UTC = NZDT 00:00).
             c.execute("ALTER TABLE devices ADD COLUMN tz TEXT DEFAULT 'Pacific/住家'")
@@ -926,8 +934,10 @@ def claim(body: Sn, request: Request):
         if d and d["user_id"] and d["user_id"] != u["id"]:
             raise HTTPException(409, "This battery is already linked to another account. If someone else set it up for you, email support@respark.cc and we'll sort it out.")
         if d:
+            # keep the outgoing token as prev_token: an already-installed
+            # gateway (holding the old token) must still be able to self-heal
             c.execute(
-                "UPDATE devices SET user_id=?, agent_token=?, broker_pw=? WHERE sn=?",
+                "UPDATE devices SET user_id=?, agent_token=?, broker_pw=?, prev_token=agent_token WHERE sn=?",
                 (u["id"], agent_token, broker_pw, sn),
             )
         else:
@@ -1139,24 +1149,32 @@ def agent_ok(sn: str, token: str) -> bool:
 
 def agent_auth(sn: str, token: str) -> bool:
     """Accept matching token; or, within 10 min of a (re)claim, adopt the presented
-    token once — a gateway holding a pre-claim token self-heals instead of being locked out."""
+    token once — but only if it is the token the gateway could actually have
+    (the pre-claim agent_token). An sn-guesser presenting arbitrary text is
+    rejected, so the self-heal window no longer hands the device channel to
+    whoever hits /agent/task first."""
     with db() as c:
-        r = c.execute("SELECT agent_token, claimed, last_seen FROM devices WHERE sn=?", (sn,)).fetchone()
+        r = c.execute("SELECT agent_token, prev_token, claimed, last_seen FROM devices WHERE sn=?", (sn,)).fetchone()
         if not r:
             return False
         if r["agent_token"] == token:
             return True
-        # self-heal only while no agent has checked in since (re)claim —
-        # otherwise an sn-guesser could poison the token inside the 10-min window
-        if (token and time.time() - (r["claimed"] or 0) < 600
+        # self-heal only while no agent has checked in since (re)claim, and
+        # only for the gateway's previous token — never for arbitrary input
+        if (token and r["prev_token"] and token == r["prev_token"]
+                and time.time() - (r["claimed"] or 0) < 600
                 and not (r["last_seen"] or 0) > (r["claimed"] or 0)):
-            c.execute("UPDATE devices SET agent_token=? WHERE sn=?", (token, sn))
-            return True
-        return False
+            c.execute("UPDATE devices SET agent_token=?, prev_token=NULL WHERE sn=?", (token, sn))
+        else:
+            return False
+    if token != r["agent_token"]:  # adoption happened above; rate-limit the adoption churn
+        _rate("selfheal:" + sn, 5, 600, "too many token swaps")
+    return True
 
 
 @app.get("/agent/task")
 def agent_task(sn: str, token: str):
+    _rate("agent:" + sn[:20], 60, 60, "agent polling too fast")
     if not agent_auth(sn, token):
         raise HTTPException(403, "bad agent")
     with db() as c:
@@ -1173,6 +1191,7 @@ def agent_task(sn: str, token: str):
 
 @app.post("/agent/ack")
 async def agent_ack(sn: str, token: str, request: Request):
+    _rate("agent:" + sn[:20], 60, 60, "agent polling too fast")
     if not agent_auth(sn, token):
         raise HTTPException(403, "bad agent")
     out = (await request.body())[:2000].decode(errors="replace")
