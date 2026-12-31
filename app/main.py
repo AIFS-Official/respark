@@ -856,6 +856,9 @@ def profile_email_send(body: EmailChangeSend, request: Request):
     if "@" not in email or email.startswith("@") or email.endswith("@"):
         raise HTTPException(422, "That doesn't look like an email address")
     _rate(f"esend:{u['id']}", 3, 60, "One code per minute — please wait")
+    # bound the destination too: 3/60s per account alone allows 180 emails/hour
+    # to any attacker-chosen third-party address (mail-bomb / sender reputation)
+    _rate(f"esend-dst:{email}", 5, 3600, "That address just received too many codes — try later")
     with db() as c:
         taken = c.execute("SELECT 1 FROM users WHERE email=? AND id<>?", (email, u["id"])).fetchone()
         if taken:
