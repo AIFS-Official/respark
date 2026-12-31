@@ -44,7 +44,10 @@ echo "  pip3: $(pip3 --version 2>&1)"
 
 echo "[2/7] Installing Python dependencies..."
 
-pip3 install --no-cache-dir websockets pyserial requests aiohttp pyyaml cryptography || {
+# websockets pinned <13: the agent uses the legacy client API
+# (connect(extra_headers=...), ws.open); >=13 defaults to the new asyncio
+# client where those break and the device goes permanently offline
+pip3 install --no-cache-dir "websockets>=10,<13" pyserial requests aiohttp pyyaml cryptography || {
     echo "WARNING: Some packages may have failed. Agent may not work correctly."
 }
 
