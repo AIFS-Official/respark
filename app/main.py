@@ -914,6 +914,7 @@ def profile_delete(body: KillAccount, request: Request):
         for sn in sns:
             c.execute("DELETE FROM history WHERE sn=?", (sn,))
             telemetry_purge(sn)  # cached frames must leave with the owner too
+            broker_deprovision(sn)  # drop the per-sn broker user (best-effort)
         c.execute("UPDATE devices SET user_id=NULL WHERE user_id=?", (u["id"],))
         c.execute("DELETE FROM donations WHERE user_id=?", (u["id"],))
         c.execute("DELETE FROM sessions WHERE user_id=?", (u["id"],))
@@ -994,6 +995,7 @@ def uninstall(body: Sn, request: Request):
             # never bootstrapped — nothing on the gateway to remove
             c.execute("DELETE FROM history WHERE sn=?", (d["sn"],))
             telemetry_purge(d["sn"])
+            broker_deprovision(d["sn"])
             c.execute("UPDATE devices SET user_id=NULL, gateway_ip=NULL WHERE sn=?",
                       (d["sn"],))
             return {"ok": True, "note": "released"}
@@ -1224,6 +1226,7 @@ async def agent_ack(request: Request, sn: str, token: str = ""):
             # a next owner must not inherit the previous one's history
             c.execute("DELETE FROM history WHERE sn=?", (sn,))
             telemetry_purge(sn)  # ...nor its cached telemetry frames
+            broker_deprovision(sn)  # and its broker account
             c.execute(
                 "UPDATE devices SET user_id=NULL, last_result=?, agent_token=NULL, "
                 "gateway_ip=NULL, migrated=0 WHERE sn=?",
