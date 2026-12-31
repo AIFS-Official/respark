@@ -103,7 +103,14 @@ start_service() {
 }
 
 stop_service() {
-    killall -9 python3 2>/dev/null || true
+    # Stop ONLY this service. The old 'killall -9 python3' SIGKILLed every
+    # unrelated python3 process on the router, and SIGKILLed the agent itself
+    # when the VPS triggered a self-uninstall through this path.
+    # procd already tracks this instance (pidfile param above).
+    procd_kill "$NAME" 2>/dev/null || true
+    if [ -f /var/run/respark-agent.pid ]; then
+        kill "$(cat /var/run/respark-agent.pid)" 2>/dev/null || true
+    fi
 }
 
 reload_service() {
@@ -135,8 +142,9 @@ cat > /etc/logrotate.d/respark-agent << 'LOGROTATE_EOF'
     create 0644 root root
     sharedscripts
     postrotate
-        # Signal agent to reopen log file if needed
-        killall -HUP python3 2>/dev/null || true
+        # Signal the agent to reopen log file if needed — only this service,
+        # not every python3 process on the box
+        [ -f /var/run/respark-agent.pid ] && kill -HUP "$(cat /var/run/respark-agent.pid)" 2>/dev/null || true
     endscript
 }
 LOGROTATE_EOF

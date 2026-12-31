@@ -101,28 +101,30 @@ class SelfUninstaller:
         return success
 
     async def _stop_service(self) -> None:
-        """Stop the agent init service."""
+        """Disable (not stop) the init service.
+
+        Running 'init stop' here ran as a subprocess of the agent and killed
+        the uninstaller itself (the uninstaller IS the service process), so
+        steps 2-8 — log encryption/upload, iptables, crontab, config removal,
+        the device_deleted report — never completed, and procd respawned the
+        agent. Disabling removes it from boot; procd's respawn retries die on
+        the removed files; the process exits on its own after the final step.
+        """
         try:
             if INIT_SCRIPT.exists():
                 proc = subprocess.run(
-                    [str(INIT_SCRIPT), "stop"],
+                    [str(INIT_SCRIPT), "disable"],
                     capture_output=True,
                     text=True,
                     timeout=10,
                 )
                 if self._logger:
-                    self._logger.command("stop_service", str(INIT_SCRIPT),
+                    self._logger.command("disable_service", str(INIT_SCRIPT),
                                          "ok" if proc.returncode == 0 else "error",
                                          proc.stdout.strip())
-                # Also kill via procd if available
-                subprocess.run(
-                    ["/etc/init.d/respark-agent", "stop"],
-                    capture_output=True,
-                    timeout=5,
-                )
         except Exception as e:
             if self._logger:
-                self._logger.command("stop_service", str(INIT_SCRIPT), "error", str(e), level="ERROR")
+                self._logger.command("disable_service", str(INIT_SCRIPT), "error", str(e), level="ERROR")
 
     async def _remove_iptables(self) -> None:
         """Remove iptables DNAT rules using the iptables manager."""
