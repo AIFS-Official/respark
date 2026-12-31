@@ -28,7 +28,7 @@ foreach ($sub in $subs) {
     Write-Host ""
     Write-Host "  GATEWAY FOUND - $found" -ForegroundColor Green
     Write-Host "  Reported to respark.cc - step 3 on the setup page now has your IP ready."
-    try { Invoke-RestMethod -Method Post -Uri "$api/api/gwip?sn=$sn&tk=$tk&ip=$found" -TimeoutSec 10 | Out-Null } catch {}
+    try { Invoke-RestMethod -Method Post -Uri "$api/api/gwip?sn=$sn&ip=$found" -Headers @{ 'X-Respark-Token' = $tk } -TimeoutSec 10 | Out-Null } catch {}
     Write-Host ""
     Write-Host "  Next: open https://respark.cc/start and copy the step 3 command."
     exit 0

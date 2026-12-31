@@ -44,7 +44,7 @@ done
 if [ -n "$FOUND" ]; then
   echo ""
   echo "  GATEWAY FOUND — $FOUND"
-  curl -m 10 -s -o /dev/null -X POST "$API/api/gwip?sn=$SN&tk=$TK&ip=$FOUND" 2>/dev/null
+  curl -m 10 -s -o /dev/null -X POST -H "X-Respark-Token: $TK" "$API/api/gwip?sn=$SN&ip=$FOUND" 2>/dev/null
   echo "  Reported to respark.cc — step 3 on the setup page now has your IP ready."
   echo ""
   echo "  Next: open https://respark.cc/start and copy the step 3 command."

@@ -1147,6 +1147,13 @@ def agent_ok(sn: str, token: str) -> bool:
     return bool(r)
 
 
+def _device_token(request: Request, token: str = "") -> str:
+    """Device credential: prefer the X-Respark-Token header over the query.
+    Query strings accumulate in access logs; the query path stays supported
+    for gateways installed before the header existed."""
+    return request.headers.get("x-respark-token") or token
+
+
 def agent_auth(sn: str, token: str) -> bool:
     """Accept matching token; or, within 10 min of a (re)claim, adopt the presented
     token once — but only if it is the token the gateway could actually have
@@ -1173,9 +1180,9 @@ def agent_auth(sn: str, token: str) -> bool:
 
 
 @app.get("/agent/task")
-def agent_task(sn: str, token: str):
+def agent_task(request: Request, sn: str, token: str = ""):
     _rate("agent:" + sn[:20], 60, 60, "agent polling too fast")
-    if not agent_auth(sn, token):
+    if not agent_auth(sn, _device_token(request, token)):
         raise HTTPException(403, "bad agent")
     with db() as c:
         c.execute("UPDATE devices SET last_seen=? WHERE sn=?", (time.time(), sn))
@@ -1190,9 +1197,9 @@ def agent_task(sn: str, token: str):
 
 
 @app.post("/agent/ack")
-async def agent_ack(sn: str, token: str, request: Request):
+async def agent_ack(request: Request, sn: str, token: str = ""):
     _rate("agent:" + sn[:20], 60, 60, "agent polling too fast")
-    if not agent_auth(sn, token):
+    if not agent_auth(sn, _device_token(request, token)):
         raise HTTPException(403, "bad agent")
     out = (await request.body())[:2000].decode(errors="replace")
     with db() as c:
@@ -1303,8 +1310,9 @@ def _person(sn: str, tk: str):
 
 
 def _inject(fname: str, sn: str, tk: str) -> Response:
-    # Query params never reach the nginx log (query stripped), so the device
-    # token in URLs stays out of the logs.
+    # Device runtime calls carry the token in the X-Respark-Token header now
+    # (see _device_token); the setup URLs below still pass tk in the query as
+    # one-time setup fetches — do not extend that pattern to device calls.
     body = (Path(__file__).parent / "static" / fname).read_text()
     body = body.replace("__SN__", sn).replace("__TK__", tk)
     body = body.replace("__BIP__", BROKER_IP).replace("__BPORT__", str(BROKER_PORT))
@@ -1337,10 +1345,10 @@ def find_ps1(sn: str = "", tk: str = ""):
 
 
 @app.get("/api/setup-done")
-def setup_done(sn: str, tk: str):
+def setup_done(request: Request, sn: str, tk: str = ""):
     # The installer flips hosts/DNAT itself and reports here, so a fresh
     # gateway is on the ReSpark cloud with zero button presses.
-    if not agent_auth(sn, tk):
+    if not agent_auth(sn, _device_token(request, tk)):
         raise HTTPException(403, "bad token")
     with db() as c:
         c.execute(
@@ -1350,8 +1358,10 @@ def setup_done(sn: str, tk: str):
 
 
 @app.post("/api/gwip")
-def gwip_report(sn: str = "", tk: str = "", ip: str = ""):
+def gwip_report(request: Request, sn: str = "", tk: str = "", ip: str = ""):
     sn, tk = _person(sn, tk)
+    hdr = "".join(ch for ch in request.headers.get("x-respark-token", ""))[:32]
+    tk = hdr or tk  # header beats query (see _device_token); query kept for legacy callers
     if not re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", ip or "") or not agent_auth(sn, tk):
         raise HTTPException(403, "bad report")
     with db() as c:
