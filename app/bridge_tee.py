@@ -14,6 +14,13 @@ OUT = os.path.join(os.path.dirname(__file__), "telemetry.json")
 POLL = os.path.join(os.path.dirname(__file__), "read_poll")  # touch/mtime forces a read
 CONF = "/home/respark/app/broker.ini"  # host port user pass
 
+# Abuse/DoS guards: one gateway must not grow the shared cache without bound
+MAX_TOPICS_PER_SN = 64     # distinct topics kept per serial (unknown extras dropped)
+MAX_TOPIC_LEN = 192        # drop absurd subtopic names
+STALE_AGE = 7 * 86400      # prune keys untouched for a week (abandoned devices)
+FLUSH_SECS = 5.0           # rewrite the file at most every 5s, not per message
+PRUNE_SECS = 3600.0
+
 
 def creds():
     d = {}
