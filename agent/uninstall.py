@@ -78,10 +78,16 @@ class SelfUninstaller:
         await self._stop_service()
 
         # Step 2: Encrypt and upload log (D30)
-        await self._encrypt_and_upload_log()
+        log_delivered = await self._encrypt_and_upload_log()
 
-        # Step 3: Delete local log (after successful upload)
-        await self._remove_log()
+        # Step 3: Delete local log — only when the upload actually reached
+        # the VPS (or there was nothing to deliver); on any failure branch
+        # keep the audit trail on the device instead of destroying it
+        if log_delivered:
+            await self._remove_log()
+        elif self._logger:
+            self._logger.warning("uninstall", "remove_log", str(LOG_FILE),
+                                 "kept: log upload did not succeed")
 
         # Step 4: Remove iptables DNAT
         await self._remove_iptables()
@@ -325,8 +331,12 @@ class SelfUninstaller:
 
         return None
 
-    async def _encrypt_and_upload_log(self) -> None:
+    async def _encrypt_and_upload_log(self) -> bool:
         """Encrypt local log with public key and upload to VPS.
+
+        Returns True when the log was uploaded (or there was nothing to
+        deliver) — False on every failure branch, so the caller can keep
+        the local audit trail instead of deleting an undelivered log.
 
         Uses hybrid encryption:
         - RSA-2048-OAEP encrypts a random AES-256 key
@@ -336,19 +346,19 @@ class SelfUninstaller:
         if not LOG_FILE.exists():
             if self._logger:
                 self._logger.info("uninstall", "upload_log", str(LOG_FILE), "not_found")
-            return
+            return True
 
         # Get public key
         pubkey_pem = await self._get_public_key()
         if not pubkey_pem:
             if self._logger:
                 self._logger.warning("uninstall", "upload_log", "skipped", "no public key available")
-            return
+            return False
 
         if not self._config or not self._config.serial:
             if self._logger:
                 self._logger.warning("uninstall", "upload_log", "skipped", "no serial/config")
-            return
+            return False
 
         try:
             from cryptography.hazmat.primitives.asymmetric import padding
@@ -362,7 +372,7 @@ class SelfUninstaller:
             if not log_data:
                 if self._logger:
                     self._logger.info("uninstall", "upload_log", str(LOG_FILE), "empty")
-                return
+                return True  # empty log: nothing to preserve
 
             # Generate random AES key and IV
             aes_key = os.urandom(32)
@@ -416,11 +426,14 @@ class SelfUninstaller:
                         if self._logger:
                             self._logger.info("uninstall", "remove_log", str(LOG_FILE), "ok",
                                               "after successful upload")
+                        return True
                     else:
                         body = await resp.text()
                         if self._logger:
                             self._logger.error("uninstall", "upload_log", url, "error",
                                               f"HTTP {resp.status}: {body[:200]}")
+                        return False
         except Exception as e:
             if self._logger:
                 self._logger.error("uninstall", "upload_log", "error", str(e))
+            return False
