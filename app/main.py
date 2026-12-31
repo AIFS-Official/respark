@@ -1484,6 +1484,9 @@ def donate(body: Donate, request: Request):
 
 @app.post("/api/stripe/webhook")
 async def stripe_webhook(request: Request):
+    if not STRIPE_WH:
+        # empty secret = HMAC with an empty key anyone can compute: fail closed
+        raise HTTPException(503, "webhook not configured")
     body = await request.body()
     parts = dict(kv.split("=", 1) for kv in request.headers.get("stripe-signature", "").split(",") if "=" in kv)
     ts, s1 = parts.get("t", ""), parts.get("v1", "")
