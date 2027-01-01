@@ -89,7 +89,7 @@ a.out:hover{color:var(--ink)}
 .conn.on{background:#10B981}
 .card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}
 .card h2{font-size:15px;margin:0 0 4px;font-weight:700}
-.card .sub{font-size:12.5px;color:var(--ink3);margin:0 0 12px}
+.card .sub{font-size:12.5px;color:var(--ink3);margin:0 0 12px;text-wrap:pretty}
 label{display:block;font-size:12px;color:var(--ink2);margin:12px 0 4px}
 input{width:100%;padding:12px;border-radius:10px;border:1px solid #2A3A4C;background:#0A0F15;color:var(--ink);font-size:15px;outline:none;transition:border .2s,box-shadow .2s}
 input:focus{border-color:var(--g1);outline:2px solid rgba(52,211,153,.45);outline-offset:2px}
@@ -191,6 +191,17 @@ input.rng.rsi::-moz-range-thumb{width:24px;height:24px;background:transparent;bo
 .ctrl input[type=password],.ctrl input[type=email],.ctrl input[type=text]{width:100%;box-sizing:border-box;background:#101720;border:1px solid var(--line);border-radius:9px;color:var(--ink);padding:10px 12px;font-size:13px}
 .ctrl input:focus{outline:none;border-color:var(--g1)}
 #lockveil{display:none;position:fixed;inset:0;background:rgba(7,11,16,.78);backdrop-filter:blur(2px);z-index:999;align-items:center;justify-content:center}
+#consentveil{display:none;position:fixed;inset:0;background:rgba(7,11,16,.82);backdrop-filter:blur(2px);z-index:1000;align-items:center;justify-content:center;padding:18px}
+.csbox{max-width:460px;width:100%;max-height:86vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px 22px 18px}
+.csbox h3{margin:0 0 8px;font-size:17px;color:var(--ink)}
+.csbox p{margin:0 0 12px;font-size:13.5px;color:var(--ink2);line-height:1.6}
+.cssec{font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:var(--g2);margin:16px 0 6px}
+.csbox ul{margin:0;padding-left:20px;font-size:13px;color:var(--ink2)}
+.csbox li{margin:0 0 6px}
+.csbox li strong{color:var(--ink)}
+.csfoot{font-size:11.5px;color:var(--ink3);margin:16px 0 0}
+.csfoot a{color:var(--g1)}
+.csmsg{font-size:12.5px;color:var(--warn);min-height:1em;margin:10px 0 0}
 .lockbox{display:flex;flex-direction:column;align-items:center;gap:14px;color:var(--ink);font-size:14px}
 .lockspin{width:38px;height:38px;border-radius:50%;border:3px solid #1F2A38;border-top-color:var(--g1);animation:lockspin .8s linear infinite}
 @keyframes lockspin{to{transform:rotate(360deg)}}
@@ -445,6 +456,18 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{o
   </div>
 </div>
 <div id="lockveil"><div class="lockbox"><div class="lockspin"></div><div id="lockMsg">Saving to the battery…</div></div></div>
+<div id="consentveil"><div class="csbox">
+  <h3 id="csTitle">Enable battery control</h3>
+  <p id="csIntro"></p>
+  <div class="cssec">What you are enabling</div>
+  <ul id="csPoints"></ul>
+  <div class="cssec">Risks you acknowledge (EULA §5.2)</div>
+  <ul id="csRisks"></ul>
+  <p class="csfoot">Consent version <span id="csVer"></span> · <a id="csLinkTerms" href="/legal/terms" target="_blank" rel="noopener">Terms &amp; EULA</a> · <a id="csLinkPriv" href="/legal/privacy" target="_blank" rel="noopener">Privacy Policy</a></p>
+  <p id="csMsg" class="csmsg"></p>
+  <button id="csYes">I accept — enable control</button>
+  <button id="csNo" class="primary-ghost">Not now</button>
+</div></div>
 <footer>
   <a href="/legal/help">Help</a> · <a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <a href="/legal/donations">Donation notes</a> · support@respark.cc
 </footer>
@@ -464,14 +487,53 @@ function rail(n){ // 0 none · 1 verify · 2 bind · 3 migrate · 4 done (hide)
     if(i<3) $('c'+i).classList.toggle('on', n>i);
   });
 }
-async function api(path, body, method){
+async function api(path, body, method, _consentRetry){
   const r = await fetch(path, {method: method||(body!==undefined?'POST':'GET'),
     headers:{'content-type':'application/json', ...(tok?{'authorization':'Bearer '+tok}:{})},
     body: body!==undefined && (method||'POST')!=='GET' ? JSON.stringify(body) : undefined});
   if(r.status===401){ localStorage.removeItem('respark_tok'); tok=''; throw new Error('Please sign in again'); }
   const d = await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(d.detail ? (typeof d.detail==='string'?d.detail:JSON.stringify(d.detail)) : 'HTTP '+r.status);
+  if(r.status===409 && d.detail && d.detail.error==='consent_required' && !_consentRetry){
+    // X-7bd2db1219: server says control consent missing/stale — ask once, retry once
+    if(await consentDialog(d.detail)) return api(path, body, method, true);
+    throw new Error(d.detail.message || 'Consent required');
+  }
+  if(!r.ok){
+    const dt = d.detail;
+    const msg = (dt && typeof dt==='object') ? (dt.message || dt.reason || JSON.stringify(dt)) : (dt || 'HTTP '+r.status);
+    throw new Error(msg);
+  }
   return d;
+}
+let _consentP = null;
+function consentDialog(detail){  // returns Promise<bool accepted>
+  if(_consentP) return _consentP;
+  _consentP = (async ()=>{
+    let f;
+    try{ f = await fetch('/api/consent').then(r=>r.json()); }catch(e){ return false; }
+    $('csTitle').textContent = f.title || 'Enable battery control';
+    $('csIntro').textContent = f.intro || '';
+    $('csPoints').innerHTML = (f.assurances||[]).map(a=>`<li>${a}</li>`).join('');
+    $('csRisks').innerHTML = (f.risks||[]).map(x=>`<li><strong>${x.name}</strong> — ${x.desc}</li>`).join('');
+    $('csVer').textContent = f.version || '';
+    if(f.links){ if(f.links.terms)$('csLinkTerms').href=f.links.terms; if(f.links.privacy)$('csLinkPriv').href=f.links.privacy; }
+    $('csMsg').textContent = (detail && detail.reason) ? detail.reason : '';
+    $('consentveil').style.display = 'flex';
+    return await new Promise(res=>{
+      $('csYes').onclick = async ()=>{
+        $('csYes').disabled = true;
+        try{
+          const r = await fetch('/api/consent/accept', {method:'POST',
+            headers:{'content-type':'application/json', ...(tok?{'authorization':'Bearer '+tok}:{})},
+            body: JSON.stringify({version: f.version})});
+          if(!r.ok) throw new Error((await r.json()).detail.message || 'could not save consent');
+          $('consentveil').style.display = 'none'; res(true);
+        }catch(e){ $('csMsg').textContent = 'Could not save your consent: ' + (e.message||e); $('csYes').disabled = false; }
+      };
+      $('csNo').onclick = ()=>{ $('consentveil').style.display = 'none'; res(false); };
+    });
+  })().finally(()=>{ _consentP = null; });
+  return _consentP;
 }
 async function reg(){ busy(1); try{
   await api('/api/register',{email:$('email').value,password:$('pw').value});
