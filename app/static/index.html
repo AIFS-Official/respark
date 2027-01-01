@@ -97,6 +97,7 @@ input::placeholder{color:#7C8B9D}
 button{width:100%;padding:12px;margin-top:12px;border:none;border-radius:10px;cursor:pointer;font-size:14.5px;font-weight:700;color:#04120B;background:#10B981;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:background .15s,border-color .15s,transform .06s}
 button.primary-ghost{background:transparent;color:var(--ink2);border:1px solid var(--line)}
 button:hover{background:#0EA372} button:disabled{opacity:.45;cursor:not-allowed}
+button.primary-ghost:hover{background:rgba(255,255,255,.04);border-color:var(--ink3);color:var(--ink)}
 button:active:not(:disabled){transform:translateY(1px)}
 button.txt{background:none;border:none;color:var(--ink2);font-weight:600;font-size:13px;padding:8px;width:auto;display:block;margin:10px auto 0}
 button.txt:hover{background:none;color:var(--ink);text-decoration:underline}
@@ -310,7 +311,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{o
   <label>Email</label>
   <input id="email" name="username" type="email" placeholder="you@example.com" autocomplete="username">
   <label>Password</label>
-  <input id="pw" name="password" type="password" placeholder="At least 8 characters" autocomplete="current-password">
+  <input id="pw" name="password" type="password" placeholder="Your password" autocomplete="current-password">
   <button type="submit" class="sec">Sign in</button>
   <button type="button" onclick="reg()">Create account</button>
   <button type="button" class="txt" style="margin-top:4px" onclick="forgotStart()">Forgot password?</button>
@@ -318,7 +319,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{o
   <div id="forgotbox" style="display:none">
     <p class="sub" id="fbHint" style="margin:8px 0 4px">We'll email you a 6-digit reset code.</p>
     <input id="fb_code" placeholder="6-digit code" inputmode="numeric" maxlength="6" style="margin-bottom:10px">
-    <input id="fb_pw" type="password" placeholder="New password (at least 8 characters)" autocomplete="new-password" style="margin-bottom:10px">
+    <input id="fb_pw" type="password" placeholder="New password (10+ characters, letter + number)" autocomplete="new-password" style="margin-bottom:10px">
     <input id="fb_pw2" type="password" placeholder="Repeat new password" autocomplete="new-password" style="margin-bottom:12px">
     <button class="primary" onclick="forgotConfirm()">Set new password</button>
   </div>
@@ -408,7 +409,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{o
 
   <div class="ctrl"><div class="hd"><b>Change Password</b></div>
     <input type="password" id="pw_cur" placeholder="Current password" autocomplete="current-password">
-    <input type="password" id="pw_new" placeholder="New password (at least 8 characters)" autocomplete="new-password" style="margin-top:8px">
+    <input type="password" id="pw_new" placeholder="New password (10+ characters, letter + number)" autocomplete="new-password" style="margin-top:8px">
     <input type="password" id="pw_new2" placeholder="Repeat new password" autocomplete="new-password" style="margin-top:8px">
     <button class="primary" style="margin-top:10px" onclick="pfPw()">Update password</button>
     <p class="muted" id="pwMsg" style="margin:8px 0 0"></p>
@@ -554,9 +555,15 @@ async function forgotStart(){
     $('fbHint').textContent = 'If that email address is registered, we\'ll send a reset code. Enter it below with your new password.';
   }catch(e){ say(e.message); }
 }
+function pwProblem(p){  // must mirror server pw_problem (F-e65a5b3557): new passwords only
+  if(!p || p.length < 10) return 'Please choose a new password of at least 10 characters';
+  if(!/[A-Za-z]/.test(p) || !/\d/.test(p)) return 'Your password must include at least one letter and one number';
+  return '';
+}
 async function forgotConfirm(){
   const em = $('email').value.trim(), nw = $('fb_pw').value;
-  if(nw.length<8){ say('New password must be at least 8 characters'); return; }
+  const pp = pwProblem(nw);
+  if(pp){ say(pp); return; }
   if(nw !== $('fb_pw2').value){ say('New passwords do not match'); return; }
   try{
     const r = await api('/api/forgot-confirm', {email:em, code:$('fb_code').value, new:nw});
@@ -1051,7 +1058,8 @@ function profileRender(){
 async function pfPw(){
   const cur=$('pw_cur').value, nw=$('pw_new').value, nw2=$('pw_new2').value;
   $('pwMsg').textContent='';
-  if(nw.length<8){ $('pwMsg').textContent='New password must be at least 8 characters'; return; }
+  const pp = pwProblem(nw);
+  if(pp){ $('pwMsg').textContent = pp; return; }
   if(nw!==nw2){ $('pwMsg').textContent='New passwords do not match'; return; }
   try{
     await api('/api/profile/password',{current:cur,new:nw});

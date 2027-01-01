@@ -164,6 +164,20 @@ def checkpw(pw: str, stored: str) -> bool:
     return hashpw(pw) == stored  # legacy unsalted sha256, upgraded transparently on login
 
 
+# F-e65a5b3557: strength policy for NEW passwords — register + change/reset
+# (the paths where the plaintext is being chosen). Login never re-checks the
+# policy, so no existing account is ever locked out by its old password.
+PW_MIN = 10
+
+
+def pw_problem(pw: str) -> str:
+    if not pw or len(pw) < PW_MIN:
+        return f"Please choose a password of at least {PW_MIN} characters"
+    if not (re.search(r"[A-Za-z]", pw) and re.search(r"\d", pw)):
+        return "Your password must include at least one letter and one number"
+    return ""
+
+
 _RATE: dict = {}
 
 
@@ -854,8 +868,11 @@ class Sn(BaseModel):
 def register(body: Cred, request: Request):
     email = body.email.strip().lower()
     _rate("reg:" + _client_ip(request), 5, 3600, "Too many sign-ups from here — try again in an hour")
-    if "@" not in email or len(body.password) < 8:
-        raise HTTPException(422, "Please enter a valid email and a password of at least 8 characters")
+    if "@" not in email:
+        raise HTTPException(422, "Please enter a valid email address")
+    prob = pw_problem(body.password)  # new-password policy (F-e65a5b3557)
+    if prob:
+        raise HTTPException(422, prob)
     with db() as c:
         try:
             c.execute(
@@ -931,8 +948,9 @@ def forgot_confirm(body: ForgotConfirm, request: Request):
     email = body.email.strip().lower()
     _rate("fpc:" + _client_ip(request), 10, 600, "Too many attempts — wait a moment")
     _rate("fpc-acct:" + email, 12, 600, "Too many attempts on this account — wait a moment")
-    if len(body.new) < 8:
-        raise HTTPException(422, "New password must be at least 8 characters")
+    prob = pw_problem(body.new)  # new-password policy (F-e65a5b3557)
+    if prob:
+        raise HTTPException(422, prob.replace("choose a password", "choose a new password"))
     with db() as c:
         u = c.execute("SELECT id, reset_code, reset_sent, rbad FROM users WHERE email=?",
                       (email,)).fetchone()
@@ -981,8 +999,9 @@ class PwChange(BaseModel):
 @app.post("/api/profile/password")
 def profile_password(body: PwChange, request: Request):
     u = require_user(request)
-    if len(body.new) < 8:
-        raise HTTPException(422, "New password must be at least 8 characters")
+    prob = pw_problem(body.new)  # new-password policy (F-e65a5b3557)
+    if prob:
+        raise HTTPException(422, prob.replace("choose a password", "choose a new password"))
     _rate(f"pwchg:{u['id']}", 10, 600, "Too many tries — wait a moment")
     with db() as c:
         row = c.execute("SELECT passhash FROM users WHERE id=?", (u["id"],)).fetchone()
