@@ -355,6 +355,13 @@ def state(request: Request, sn: str = ""):
 
 # ---------- device control (holding-register writes) ----------
 import subprocess
+import sys as _sys
+
+# mqtt_tls ships next to main.py (both deploy scripts copy it); make the
+# import independent of uvicorn's startup cwd.
+if str(Path(__file__).parent) not in _sys.path:
+    _sys.path.insert(0, str(Path(__file__).parent))
+import mqtt_tls
 
 WRITE_MAP = {"max_soc": (67, 0, 100), "reserve_on": (105, 0, 100),
              "reserve_off": (121, 0, 100), "excess": (123, 0, 100)}
@@ -506,6 +513,7 @@ async def schedule_set(request: Request):
         fname = tf.name
     subprocess.run(["mosquitto_pub", "-h", B["host"], "-p", B["port"],
                     "-u", B["user"], "-P", B["pass"],
+                    *mqtt_tls.mosquitto_pub_args(B),  # X-808cbef466: [] unless tls=1 (plain TCP default)
                     "-t", f"Enertek/{sn}/DataTransmission/Input", "-f", fname],
                    check=True, timeout=15)
     # read back the whole block and compare
@@ -555,6 +563,7 @@ async def control(request: Request):
         fname = tf.name
     subprocess.run(["mosquitto_pub", "-h", B["host"], "-p", B["port"],
                     "-u", B["user"], "-P", B["pass"],
+                    *mqtt_tls.mosquitto_pub_args(B),  # X-808cbef466: [] unless tls=1 (plain TCP default)
                     "-t", f"Enertek/{sn}/DataTransmission/Input", "-f", fname],
                    check=True, timeout=15)
     time.sleep(2)

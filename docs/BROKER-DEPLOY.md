@@ -23,6 +23,21 @@
 - `testen/0401910433`（出廠帳號，全部未遷移電池共用）→ 已加入 respark.passwd + ACL 限定 `Enertek/2009XXXXXX/#`
 - 遷移完成後 wizard 應改寫為 `user=<sn>` + 隨機密碼（逐機隔離），出廠帳號即可除役
 
+## TLS 監聽器（8883）— 能力就緒、尚未部署（X-808cbef466）
+- **現狀不動**：裝置側 vendor firmware daemon 只講 plain-TCP MQTT（不能強迫 TLS，否則整批變磚）；1883/26796 plain listener 全部保留。本節只是把 TLS 能力放進 config+code，**部署＝後續獨立步驟**。
+- 部署時在 `respark.conf`（include dir）加：
+  ```
+  # listener 8883 0.0.0.0        # 與 plain listener 並存,漸進式加入
+  # certfile /var/tmp/mosqsrc/mosquitto/tls/fullchain.pem   # broker 伺服器憑證
+  # keyfile  /var/tmp/mosqsrc/mosquitto/tls/privkey.pem     # 0600, mosquitto 讀得到
+  # cafile   /var/tmp/mosqsrc/mosquitto/tls/ca.pem          # 僅 when require_certificate=true（client cert,暫不需要）
+  # tls_version tlsv1.2          # minimum
+  ```
+  （開跑前把註解拿掉;watchdog 迴圈重啟 mosquitto 方式見上「管理」節。）
+- **憑證佈置（待辦,二擇一）**：(a) Let's Encrypt DNS-01 for `mqtt.respark.cloud`（certbot DNS plugin;CNAME 已存在,DNS API 需 Altare/ registrar 權限）→ 用 renew hook 把 new.pem 放進 tls/ 再 `pkill -HUP mosquitto`;(b) Altare edge 節點憑證（sg-sgp07.altare.global 既有憑證的 key,若可取得）。客戶端驗證用對應 CA/hostname。
+- **hub 端客戶端切換**（我們的程式,非 firmware）：`/home/respark/app/broker.ini` 加 `tls=1`、`port=8883`、`tls_cafile=<CA>`（見 `app/broker.ini.example`）→ 重啟 bridge_tee.py 與 app（uvicorn）。一鍵試水:`RESPARK_MQTT_TLS=1` env（broker.ini 內明示 tls=0/1 贏過 env）。code 端 `app/mqtt_tls.py` 已供 paho（bridge/readback）與 `mosquitto_pub`（control/schedule）統一開 TLS;無 flag 時行為與今日 plain TCP 完全相同。
+- **驗收（部署當天）**:`mosquitto_pub --cafile <CA> -h <host> -p 8883 -u respark_hub -P ... -t 'Enertek/test' -m hi` 通;錯誤 CA 必須 fail（驗證生效,不是只有加密）。device（26796 plain）不受影響照上線。
+
 ## 新用戶裝機流程（已驗證的機制支撐）
 - 電池/Gateway 上**零安裝**：weMonitorService 出廠內建；改三個 uci 欄位（host/user/pwd）即轉雲
 - Gateway 出廠即 OpenWrt ubus HTTP API（`http://192.168.1.5/ubus`，homepower/123456，全權限）——**瀏覽器同域 fetch 實測可登入可呼叫**

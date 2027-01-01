@@ -1,0 +1,25 @@
+# ReSpark broker connection config — REFERENCE COPY ONLY.
+# The live file is /home/respark/app/broker.ini (untracked: it holds the hub
+# password). bridge_tee.py, mqtt_readback.py and main.py all read it.
+host=sg-sgp07.altare.global
+port=26796
+user=respark_hub
+pass=CHANGE_ME
+
+# ---- Optional MQTT over TLS (X-808cbef466) — DEFAULT OFF ----------------
+# With no tls key (or tls=0) every client below stays plain TCP, exactly as
+# today — the vendor firmware daemon on the gateway cannot do TLS and keeps
+# its plain listener. TLS is a capability for OUR hub-side clients (bridge /
+# readback / mosquitto_pub) and future TLS-capable devices, enabled per
+# deployment, not fleet-wide.
+#
+# 1) Provision a cert on the broker first (see docs/BROKER-DEPLOY.md) and add
+#    the commented mosquitto `listener 8883` block there.
+# 2) Then switch this file, e.g.:
+# tls=1
+# port=8883                                  # point at the TLS listener
+# tls_cafile=/home/respark/tls/broker-ca.crt # CA that signed the broker cert
+# tls_insecure=1                             # skip hostname check (bring-up only)
+#
+# One-off override without editing this file: RESPARK_MQTT_TLS=1 in the app
+# environment / systemd env (explicit tls=0|1 here always wins).

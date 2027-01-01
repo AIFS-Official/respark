@@ -32,9 +32,12 @@ DST=/home/respark/app
 cp "$SRC/main.py" "$DST/main.py.new"
 python3 -c "import ast; ast.parse(open('$DST/main.py.new').read())" || { echo "REFUSED: syntax error"; rm -f "$DST/main.py.new"; exit 1; }
 mv "$DST/main.py.new" "$DST/main.py"
+# mqtt_tls.py must land with main.py — main.py imports it at startup (X-808cbef466)
+cp "$SRC/mqtt_tls.py" "$DST/mqtt_tls.py"
+python3 -c "import ast; ast.parse(open('$DST/mqtt_tls.py').read())" || { echo "REFUSED: syntax error in mqtt_tls.py"; exit 1; }
 [ -f "$SRC/sampler.py" ] && cp "$SRC/sampler.py" "$DST/sampler.py"
 cp -r "$SRC/static/." "$DST/static/"
-chown -R respark:respark "$DST/main.py" "$DST/static"
+chown -R respark:respark "$DST/main.py" "$DST/mqtt_tls.py" "$DST/static"
 cp "$STAGE/VERSION" "$DST/VERSION"
 chown respark:respark "$DST/VERSION"
 rm -rf "$STAGE"

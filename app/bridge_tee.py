@@ -10,6 +10,8 @@ import time
 
 import paho.mqtt.client as mqtt
 
+import mqtt_tls  # sibling file in the deploy dir (/home/respark/app)
+
 OUT = os.path.join(os.path.dirname(__file__), "telemetry.json")
 POLL = os.path.join(os.path.dirname(__file__), "read_poll")  # touch/mtime forces a read
 CONF = "/home/respark/app/broker.ini"  # host port user pass
@@ -93,6 +95,9 @@ C = creds()
 last_poll = 0.0
 client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
 client.username_pw_set(C["user"], C["pass"])
+# X-808cbef466: optional broker TLS — no-op unless broker.ini has tls=1 (or
+# RESPARK_MQTT_TLS=1), so plain TCP stays the default and is byte-identical.
+mqtt_tls.apply_paho_tls(client, C)
 
 
 def on_connect(c, u, f, rc, props=None):

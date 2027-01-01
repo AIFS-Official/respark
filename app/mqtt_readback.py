@@ -7,6 +7,8 @@ import time
 
 import paho.mqtt.client as mqtt
 
+import mqtt_tls  # sibling file in the deploy dir (/home/respark/app)
+
 C = {}
 for line in open("/home/respark/app/broker.ini"):
     if "=" in line:
@@ -42,6 +44,9 @@ req = bytes([0x31, 0x02]) + body + struct.pack("<H", crc16(body))
 
 c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
 c.username_pw_set(C["user"], C["pass"])
+# X-808cbef466: optional broker TLS — no-op unless broker.ini has tls=1
+# (or RESPARK_MQTT_TLS=1); default stays today's plain TCP.
+mqtt_tls.apply_paho_tls(c, C)
 c.on_message = on_msg
 c.connect(C["host"], int(C["port"]), 30)
 c.subscribe("Enertek/%s/DataTransmission/Output" % sn)
