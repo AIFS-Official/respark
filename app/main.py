@@ -93,6 +93,24 @@ def init() -> None:
         except sqlite3.OperationalError:
             pass  # column already present
 
+        # X-7bd2db1219 (EULA §5 / SECURITY-ARCHITECTURE §7.1): versioned consent
+        # for battery CONTROL, recorded per account. source: 'explicit' (user
+        # accepted the form) or 'grandfathered' (account predates the consent
+        # feature and keeps control under the owner-approved rollout strategy).
+        c.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS consents(
+              user_id INTEGER PRIMARY KEY, version TEXT NOT NULL,
+              agreed REAL NOT NULL, source TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS app_meta(key TEXT PRIMARY KEY, value TEXT);
+            """
+        )
+        if not c.execute("SELECT 1 FROM app_meta WHERE key='consent_baseline'").fetchone():
+            # stamped once, on the first boot that has the consent table:
+            # accounts created before this instant are the existing cohort
+            c.execute("INSERT INTO app_meta VALUES('consent_baseline',?)",
+                      (str(time.time()),))
+
 
 init()
 
@@ -230,6 +248,116 @@ def require_user(request: Request) -> sqlite3.Row:
     if not row:
         raise HTTPException(401, "login required")
     return row
+
+
+# ---------- control consent gate (X-7bd2db1219, EULA §5.1/§5.2) ----------
+# Owner-approved rollout: accounts that already existed when the consent
+# feature shipped keep control (a grandfathered row is recorded lazily on
+# their first control call); accounts created after must accept the current
+# consent version before the control endpoints unlock (409 until then).
+CONSENT_VERSION = "2027-01.1"
+CONSENT_FORM = {
+    "version": CONSENT_VERSION,
+    "title": "Enable remote battery control",
+    "intro": ("Monitoring is always on and never changes anything. Control lets ReSpark "
+              "write settings to your battery: operating mode, maximum charge, reserve "
+              "levels and the time-of-use schedule. Turning it on is your decision."),
+    "assurances": [
+        "Only controls that existed in the manufacturer's own app are offered — "
+        "never firmware, BMS protection, cell or grid-tie parameters.",
+        "Every command is written to the battery, read back to verify, and logged for audit.",
+        "Your acceptance is stored on your account with its consent version and date.",
+    ],
+    # EULA §5.2 risk table, kept in sync with docs/EULA.md
+    "risks": [
+        {"name": "Software bugs",
+         "desc": "Our software may contain bugs that could cause incorrect commands to be sent to your battery"},
+        {"name": "Network issues",
+         "desc": "Network latency or interruptions could cause commands to be delayed, duplicated, or lost"},
+        {"name": "Misconfiguration",
+         "desc": "Incorrect settings could cause your battery to behave unexpectedly"},
+        {"name": "Security breaches",
+         "desc": "Our platform could be compromised, allowing unauthorized access to your battery"},
+    ],
+    "links": {"terms": "/legal/terms", "privacy": "/legal/privacy"},
+}
+
+
+def _consent_required(reason: str) -> HTTPException:
+    return HTTPException(409, {
+        "error": "consent_required",
+        "message": "Battery control needs your explicit consent first.",
+        "reason": reason,
+        "consent_version": CONSENT_VERSION,
+    })
+
+
+def _consent_ok(c: sqlite3.Connection, u: sqlite3.Row) -> bool:
+    """Read-only view of whether control is unlocked for this account."""
+    row = c.execute("SELECT version, source FROM consents WHERE user_id=?",
+                    (u["id"],)).fetchone()
+    if row and row["source"] == "grandfathered":
+        return True  # grandfathering survives version bumps (owner decision)
+    if row and row["version"] == CONSENT_VERSION:
+        return True
+    if row:
+        return False  # accepted an older version — review again
+    meta = c.execute("SELECT value FROM app_meta WHERE key='consent_baseline'").fetchone()
+    base = float(meta["value"]) if meta else 0.0
+    return (u["created"] or 0) < base  # pre-feature account, row not yet written
+
+
+def require_control_consent(u: sqlite3.Row) -> None:
+    """Gate for every battery-write endpoint (POST /api/control, POST /api/schedule)."""
+    with db() as c:
+        row = c.execute("SELECT 1 FROM consents WHERE user_id=?", (u["id"],)).fetchone()
+        if row is None:
+            if not _consent_ok(c, u):
+                raise _consent_required("you have not accepted the control consent yet")
+            # existing account: record the grandfathered consent now, with the
+            # version in force — consent state stays auditable, never inferred
+            c.execute("INSERT OR REPLACE INTO consents(user_id,version,agreed,source) "
+                      "VALUES(?,?,?,?)",
+                      (u["id"], CONSENT_VERSION, time.time(), "grandfathered"))
+            return
+        if not _consent_ok(c, u):
+            raise _consent_required("the consent version changed — please review and accept it again")
+
+
+@app.get("/api/consent")
+def consent_form():
+    """Public: current version + consent text for the accept dialog."""
+    return CONSENT_FORM
+
+
+@app.get("/api/consent/status")
+def consent_status(request: Request):
+    u = require_user(request)
+    with db() as c:
+        row = c.execute("SELECT version, agreed, source FROM consents WHERE user_id=?",
+                        (u["id"],)).fetchone()
+        required = not _consent_ok(c, u)
+    return {"version": CONSENT_VERSION, "consent_required": required,
+            "accepted": bool(row), "source": row["source"] if row else None,
+            "agreed": row["agreed"] if row else None}
+
+
+class ConsentAccept(BaseModel):
+    version: str
+
+
+@app.post("/api/consent/accept")
+def consent_accept(body: ConsentAccept, request: Request):
+    u = require_user(request)
+    if body.version.strip() != CONSENT_VERSION:
+        raise HTTPException(409, {
+            "error": "stale_consent",
+            "message": "The consent text changed under you — reload and accept the current version.",
+            "consent_version": CONSENT_VERSION})
+    with db() as c:
+        c.execute("INSERT OR REPLACE INTO consents(user_id,version,agreed,source) VALUES(?,?,?,?)",
+                  (u["id"], CONSENT_VERSION, time.time(), "explicit"))
+    return {"ok": True, "version": CONSENT_VERSION}
 
 
 # ---------- battery telemetry: Modbus frame decode ----------
@@ -496,6 +624,7 @@ def schedule_get(request: Request, sn: str = ""):
 @app.post("/api/schedule")
 async def schedule_set(request: Request):
     u = require_user(request)
+    require_control_consent(u)  # X-7bd2db1219: versioned consent gates every battery write
     body = await request.json()
     sn = str(body.get("sn", ""))
     with db() as c:
@@ -534,6 +663,7 @@ async def schedule_set(request: Request):
 @app.post("/api/control")
 async def control(request: Request):
     u = require_user(request)
+    require_control_consent(u)  # X-7bd2db1219: versioned consent gates every battery write
     body = await request.json()
     sn, key = str(body.get("sn", "")), str(body.get("key", ""))
     with db() as c:
